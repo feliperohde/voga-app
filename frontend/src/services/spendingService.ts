@@ -84,12 +84,51 @@ export interface Supplier {
   sanctions: number | null;
 }
 
+export type SignalCode =
+  | 'low_discount'
+  | 'over_estimate'
+  | 'value_increase'
+  | 'term_extended'
+  | 'young_company'
+  | 'sanctioned_at_signing'
+  | 'top_supplier'
+  | 'direct_share'
+  | 'shared_partner'
+  | 'budget_behind'
+  | 'budget_reshuffled';
+
+/** A formula over the records that crossed its limit (indicators.rs): something to check, never an accusation. */
+export interface Signal {
+  code: SignalCode;
+  value: number;
+  threshold: number;
+  /** An object, a supplier at a body in a year, a função… */
+  subject: string;
+  spendingIds: string[];
+  date: string | null;
+}
+
+/** Something that changed in the money followed (alerts.rs); its words are Portuguese. */
+export interface Alert {
+  id: string;
+  investigationId: string;
+  investigation: string;
+  kind: 'contract' | 'purchase' | 'term' | 'ending' | 'signal';
+  title: string;
+  body: string;
+  spendingId: string | null;
+  createdAt: string;
+  seenAt: string | null;
+}
+
 export interface SpendingOverview {
   contracts: Totals;
   purchases: Totals;
   /** By função, newest year first. */
   budget: Spending[];
   suppliers: Supplier[];
+  /** The most recent first. */
+  signals: Signal[];
 }
 
 /** A record opened, with its purchase or contracts and the supplier's public data. */
@@ -99,6 +138,8 @@ export interface SpendingDetail {
   contracts: Spending[];
   /** The company's attrs: Receita record (razao_social, situacao, abertura, capital_social, cnae…) and sanctions. */
   supplier: Record<string, unknown> | null;
+  /** The signals this record is part of. */
+  signals: Signal[];
 }
 
 /** A city in the Tesouro's list of entes. */
@@ -118,7 +159,13 @@ export const spendingService = {
   list: (investigationId: string, kind: SpendingKind, options: { query?: string; supplier?: string; offset?: number; limit?: number } = {}) =>
     invoke<Spending[]>('list_spending', { investigationId, kind, query: options.query ?? null, supplier: options.supplier ?? null, offset: options.offset ?? 0, limit: options.limit ?? 50 }),
   get: (id: string) => invoke<SpendingDetail>('get_spending', { id }),
+  alerts: (investigationId?: string) => invoke<Alert[]>('list_alerts', { investigationId: investigationId ?? null }),
+  /** No ids: all of them. */
+  markAlertsSeen: (ids: string[] = []) => invoke<void>('mark_alerts_seen', { ids }),
 };
+
+/** A signal's value as the page words it: 12.5 → "12,5". */
+export const signalNumber = (value: number) => (Math.round(value * 10) / 10).toLocaleString('pt-BR');
 
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 const BRL_SHORT = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 });

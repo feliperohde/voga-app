@@ -36,7 +36,7 @@ Live sessions transcribe with whisper.cpp (https://github.com/ggml-org/whisper.c
 
 ## Android
 
-The Android app includes the AndroidX libraries (https://developer.android.com/jetpack/androidx: webkit, appcompat, activity, lifecycle) and Material Components for Android (https://github.com/material-components/material-components-android), both Apache License 2.0, Copyright The Android Open Source Project, and logs through android_logger (https://github.com/rust-mobile/android_logger-rs, MIT or Apache-2.0).
+The Android app includes the AndroidX libraries (https://developer.android.com/jetpack/androidx: webkit, appcompat, activity, lifecycle) and Material Components for Android (https://github.com/material-components/material-components-android), and WorkManager (https://developer.android.com/jetpack/androidx/releases/work) for collection with the app closed, all Apache License 2.0, Copyright The Android Open Source Project. It logs through android_logger (https://github.com/rust-mobile/android_logger-rs, MIT or Apache-2.0) and is called from Android through the jni crate (https://github.com/jni-rs/jni-rs, MIT or Apache-2.0).
 
 ## Models downloaded on demand
 

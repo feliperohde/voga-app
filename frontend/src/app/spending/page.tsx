@@ -7,13 +7,15 @@ import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PageHeader } from '@/components/PageHeader';
 import { ThinkingOrb } from '@/components/ThinkingOrb';
-import { BudgetBars, BudgetLegend, RecordRow } from '@/components/SpendingParts';
+import { BudgetBars, BudgetLegend, RecordRow, SignalList } from '@/components/SpendingParts';
 import { useInvestigation } from '@/contexts/InvestigationContext';
 import { useCollectProgress } from '@/hooks/useCollectProgress';
 import { useI18n } from '@/i18n';
 import { money, moneyShort, percent, type Spending, type SpendingKind, type SpendingOverview, spendingService, type Supplier } from '@/services/spendingService';
 
 const PAGE = 30;
+/** Signals shown before "show all". */
+const SIGNALS = 5;
 const SEARCH_DELAY_MS = 300;
 
 function Card({ title, help, action, children }: { title?: string; help?: string; action?: React.ReactNode; children: React.ReactNode }) {
@@ -115,6 +117,7 @@ export default function SpendingPage() {
   const [supplier, setSupplier] = useState<Supplier | null>(null);
   const [year, setYear] = useState<number | null>(null);
   const [version, setVersion] = useState(0);
+  const [allSignals, setAllSignals] = useState(false);
 
   const load = useCallback(async () => {
     if (!current) return;
@@ -181,6 +184,21 @@ export default function SpendingPage() {
                   />
                   {shownYear && <Figure value={percent(settled, planned)} label={t('city.budgetValue', { year: shownYear })} detail={t('city.budget.line', { settled: moneyShort(settled), planned: moneyShort(planned) })} />}
                 </div>
+
+                <Card title={t('signals.title')} help={t('signals.help')}>
+                  {overview.signals.length === 0 ? (
+                    <p className="text-sm text-gray-600">{t('signals.none')}</p>
+                  ) : (
+                    <>
+                      <SignalList signals={allSignals ? overview.signals : overview.signals.slice(0, SIGNALS)} />
+                      {!allSignals && overview.signals.length > SIGNALS && (
+                        <Button variant="ghost" size="sm" onClick={() => setAllSignals(true)}>
+                          {t('signals.all', { count: overview.signals.length })}
+                        </Button>
+                      )}
+                    </>
+                  )}
+                </Card>
 
                 {lines.length > 0 && (
                   <Card

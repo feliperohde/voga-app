@@ -14,11 +14,23 @@ As versões mais recentes ficam no topo. Cada entrada descreve, para quem usa o 
   
   Toque num fornecedor para ver os contratos dele, ou busque por objeto, órgão ou CNPJ.
 - **Os aditivos de cada contrato.** Ao abrir um contrato, o Voga busca no PNCP os termos aditivos e mostra o que cada um mudou: o valor acrescido, os dias a mais e a nova vigência. O contrato também traz a licitação de origem e os dados da empresa na Receita e nas listas de sanções, com as datas, para você conferir. Uma sanção é um fato publicado, não uma acusação.
+- **Sinais para conferir.** A página da cidade e cada contrato mostram o que vale olhar de perto, com a conta e os registros que levaram a ela:
+  - licitação homologada com quase nenhum desconto sobre o estimado, ou acima dele;
+  - contrato que cresceu mais de 25% com os aditivos (o limite da lei) ou cujo prazo foi esticado em mais da metade;
+  - empresa aberta menos de seis meses antes de assinar, ou em lista de sanções na data da assinatura;
+  - um só fornecedor com mais da metade do que um órgão contratou no ano, ou muitas compras sem licitação;
+  - fornecedores do mesmo órgão com um sócio em comum;
+  - área do orçamento gastando bem abaixo do ritmo do ano, ou com o previsto muito mudado desde o orçamento inicial.
+  
+  Os sinais não são acusações: diferenças têm muitas razões legais, e o Voga mostra os registros para você conferir.
+- **Alertas.** O sino no Início leva aos **Alertas**: contratos novos, licitações abertas para propostas, aditivos, contratos que terminam na semana e sinais em registros recentes das cidades que você acompanha. O Voga também confere sozinho os aditivos dos maiores contratos em vigor, uma vez por semana.
+- **No celular, com o app fechado.** O Android acorda o Voga mais ou menos a cada meia hora (com internet e bateria) para coletar e avisar por notificação o que mudou. Na rede móvel, os arquivos grandes do governo esperam o Wi-Fi.
 - **Voga no Android, em testes.** O Voga agora também roda em celulares Android, e no celular as cidades aparecem primeiro. As sessões ao vivo, os debates, os vídeos do YouTube, os modelos de IA integrados e o flowsint ficam só no computador. No celular, a IA é opcional: em **Configurações › IA**, você conecta um provedor que já usa, e sem ela a busca funciona por palavras-chave.
 
 ### Mudanças
 - **Contratos coletados de novo.** As prefeituras que você já acompanha são coletadas outra vez desde o início do mandato, para preencher a página nova. As notícias e os documentos já guardados não se repetem.
 - **Fornecedores no Mapa.** A prefeitura agora aparece ligada aos maiores fornecedores de cada ano, com o total contratado no ano. Antes, só apareciam os fornecedores que já estavam no Mapa, e dois contratos da mesma empresa assinados no mesmo dia viravam um só.
+- **Coleta mais justa entre as cidades.** Uma prefeitura grande não segura mais a coleta das outras: cada rodada do PNCP tem alguns minutos, e o período coletado de cada vez se ajusta ao tamanho da cidade.
 - **Sanções conferidas para todos.** Toda empresa contratada pela prefeitura passa a ser conferida nas listas de sanções, não só as que já estavam no Mapa.
 
 ### Correções
@@ -29,7 +41,10 @@ As versões mais recentes ficam no topo. Cada entrada descreve, para quem usa o 
 - O valor com aditivos e o prazo atual de um contrato aparecem quando você o abre, que é quando o Voga lê os termos no PNCP.
 - As obras do Obrasgov ainda não entram: a API pública está lenta e não filtra as obras por cidade de forma confiável.
 - Numa cidade grande, o mandato inteiro leva algumas horas para chegar, dois meses por vez.
-- A versão Android ainda não está na Play Store e só coleta com o app aberto. Os sinais para conferir e os alertas com o app fechado vêm nas próximas versões.
+- A versão Android ainda não está na Play Store.
+- O Android decide a hora exata da coleta em segundo plano (economia de bateria): pode atrasar, sobretudo com o celular parado.
+- Os alertas e as notificações estão só em português.
+- Os sinais usam limites fixos, calibrados à mão; podem apontar demais numa cidade e de menos em outra.
 
 ## [0.4.0] - 2026-10-30
 

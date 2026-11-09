@@ -41,6 +41,14 @@ impl DatabaseManager {
         Ok(pool)
     }
 
+    /// The database of this process, opened once: the app and Android's background collection
+    /// (collect::scheduler::run_once, in the same process) share it. Opening it twice could drop
+    /// the WAL from under the other pool.
+    pub async fn shared(app_data_dir: &Path) -> Result<Self, sqlx::Error> {
+        static SHARED: tokio::sync::OnceCell<DatabaseManager> = tokio::sync::OnceCell::const_new();
+        SHARED.get_or_try_init(|| Self::open(app_data_dir)).await.cloned()
+    }
+
     pub fn pool(&self) -> &SqlitePool {
         &self.pool
     }

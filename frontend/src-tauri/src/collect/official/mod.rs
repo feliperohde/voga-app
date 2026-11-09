@@ -186,8 +186,20 @@ pub async fn bulk_file_named(pool: &SqlitePool, app_data_dir: &Path, url: &str, 
     bulk_file_at(pool, app_data_dir, url, name, refresh, 200 * 1024 * 1024).await
 }
 
+/// A background job on mobile data (android.rs): dumps wait for Wi-Fi.
+/// ponytail: only the background job sets it; with the app open the person is there and decides.
+static METERED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_metered(metered: bool) {
+    METERED.store(metered, std::sync::atomic::Ordering::Relaxed);
+}
+
 async fn bulk_file_at(pool: &SqlitePool, app_data_dir: &Path, url: &str, name: &str, refresh: bool, max_bytes: u64) -> Result<PathBuf> {
     let path = app_data_dir.join("bulk").join(name);
+    if METERED.load(std::sync::atomic::Ordering::Relaxed) {
+        // The copy there is, however old; none: later, on Wi-Fi
+        return if path.exists() { Ok(path) } else { Err(anyhow!("skip: {url} waits for Wi-Fi")) };
+    }
     let row: Option<(Option<String>, Option<String>, String)> =
         sqlx::query_as("SELECT etag, last_modified, checked_at FROM bulk_files WHERE url = ?").bind(url).fetch_optional(pool).await?;
     let fresh = row

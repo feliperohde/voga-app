@@ -6833,6 +6833,7 @@ dependencies = [
  "feed-rs",
  "flate2",
  "futures-util",
+ "jni 0.21.1",
  "log",
  "ort",
  "pdf-extract",

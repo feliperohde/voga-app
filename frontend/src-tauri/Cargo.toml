@@ -80,6 +80,8 @@ ort = "=2.0.0-rc.10"
 # Logs to logcat
 [target.'cfg(target_os = "android")'.dependencies]
 android_logger = "0.15"
+# The background job's entry (src/android.rs); the same version Tauri's Android runtime uses
+jni = "0.21"
 
 # Metal only: CoreML needs an encoder model of its own next to each Whisper model
 [target.'cfg(target_os = "macos")'.dependencies]

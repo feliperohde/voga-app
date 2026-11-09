@@ -1,4 +1,4 @@
-import { AudioLines, Banknote, FileText, GitCompareArrows, Hash, Landmark, LayoutDashboard, MessageSquareText, Network, Newspaper, Radio, Scale, Star, Swords, type LucideIcon } from 'lucide-react';
+import { AudioLines, Banknote, Bell, FileText, GitCompareArrows, Hash, Landmark, LayoutDashboard, MessageSquareText, Network, Newspaper, Radio, Scale, Star, Swords, type LucideIcon } from 'lucide-react';
 import type { OpenContext } from '@/contexts/InvestigationContext';
 import type { MessageKey } from '@/i18n';
 import type { Investigation, InvestigationKind } from '@/services/investigationService';
@@ -28,6 +28,7 @@ const POLITICS_HERE = IS_ANDROID ? POLITICS.filter(page => page.href !== '/live'
 /** A city's public money: its summary (contracts, tenders, budget) first. */
 const SPENDING: NavPage[] = [
   { label: 'nav.overview', href: '/spending', icon: LayoutDashboard },
+  { label: 'nav.alerts', href: '/alerts', icon: Bell },
   { label: 'nav.sources', href: '/sources', icon: Radio },
   { label: 'nav.documents', href: '/documents', icon: FileText },
   { label: 'nav.map', href: '/map', icon: Network },

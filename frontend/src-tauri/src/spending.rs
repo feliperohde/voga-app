@@ -25,8 +25,11 @@ fn err(e: impl std::fmt::Display) -> String {
 /// ones the investigation already follows: the Map stays readable and the Receita is asked for
 /// those only (enrich::due).
 const TOP_SUPPLIERS: i64 = 20;
-/// A contract's aditivos are read again when opened, at most once a day.
+/// A contract's aditivos are read again when opened, at most once a day…
 const TERMS_EVERY_HOURS: i64 = 24;
+/// …and by the idle worker, for the biggest contracts in force, at most once a week each.
+const TERMS_PER_STEP: i64 = 10;
+const TERMS_IDLE_DAYS: i64 = 7;
 
 /// A record as a connector reads it.
 #[derive(Debug, Default, Clone)]
@@ -189,6 +192,8 @@ pub struct Overview {
     /// The budget by função, newest year first.
     pub budget: Vec<Spending>,
     pub suppliers: Vec<Supplier>,
+    /// What deserves a closer look (indicators.rs), the most recent first.
+    pub signals: Vec<crate::indicators::Signal>,
 }
 
 async fn totals(pool: &SqlitePool, investigation_id: &str, kind: &str) -> Result<Totals> {
@@ -217,7 +222,13 @@ pub async fn overview(pool: &SqlitePool, investigation_id: &str) -> Result<Overv
     .bind(investigation_id)
     .fetch_all(pool)
     .await?;
-    Ok(Overview { contracts: totals(pool, investigation_id, "contract").await?, purchases: totals(pool, investigation_id, "purchase").await?, budget, suppliers })
+    Ok(Overview {
+        contracts: totals(pool, investigation_id, "contract").await?,
+        purchases: totals(pool, investigation_id, "purchase").await?,
+        budget,
+        suppliers,
+        signals: crate::indicators::signals(pool, investigation_id).await?,
+    })
 }
 
 pub async fn list(pool: &SqlitePool, investigation_id: &str, kind: &str, query: Option<&str>, supplier: Option<&str>, offset: i64, limit: i64) -> Result<Vec<Spending>> {
@@ -248,6 +259,8 @@ pub struct Detail {
     pub contracts: Vec<Spending>,
     /// The supplier's `cnpj:` entity attrs (Receita record, sanctions), when there is one.
     pub supplier: Option<Value>,
+    /// The signals this record is part of.
+    pub signals: Vec<crate::indicators::Signal>,
 }
 
 /// A contract's termos (aditivos, apostilamentos…) read again when more than a day old: the end
@@ -269,6 +282,34 @@ async fn refresh_terms(pool: &SqlitePool, record: &Spending) -> Result<()> {
         .execute(pool)
         .await?;
     Ok(())
+}
+
+/// The worker's turn when idle (scheduler.rs): the termos of the biggest contracts still in force,
+/// so their aditivos become alerts without anyone opening them.
+pub async fn terms_step(pool: &SqlitePool) {
+    let week_ago = (Utc::now() - chrono::Duration::days(TERMS_IDLE_DAYS)).to_rfc3339();
+    let due: Vec<Spending> = match sqlx::query_as(&format!(
+        "{SELECT} WHERE kind = 'contract' AND ends_at >= date('now', '-30 days')
+           AND (json_extract(data, '$.termsAt') IS NULL OR json_extract(data, '$.termsAt') < ?) ORDER BY planned DESC LIMIT ?"
+    ))
+    .bind(week_ago)
+    .bind(TERMS_PER_STEP)
+    .fetch_all(pool)
+    .await
+    {
+        Ok(due) => due,
+        Err(e) => return log::warn!("Spending: termos: {e}"),
+    };
+    for record in due {
+        if collect::scheduler::past_deadline() {
+            break;
+        }
+        // Offline or the PNCP down: a later turn
+        if let Err(e) = refresh_terms(pool, &record).await {
+            log::warn!("Spending: the termos of {} failed: {e}", record.reference);
+            break;
+        }
+    }
 }
 
 pub async fn detail(pool: &SqlitePool, id: &str) -> Result<Detail> {
@@ -308,7 +349,8 @@ pub async fn detail(pool: &SqlitePool, id: &str) -> Result<Detail> {
             .map(|(attrs,)| attrs.0),
         None => None,
     };
-    Ok(Detail { record, purchase, contracts, supplier })
+    let signals = crate::indicators::signals(pool, &record.investigation_id).await?.into_iter().filter(|s| s.spending_ids.contains(&record.id)).collect();
+    Ok(Detail { record, purchase, contracts, supplier, signals })
 }
 
 // ===== Following a city =====

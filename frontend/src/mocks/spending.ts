@@ -3,7 +3,7 @@
  * city, body, company and number here is made up.
  */
 
-import type { Place, Spending, SpendingDetail, SpendingOverview, Supplier } from '@/services/spendingService';
+import type { Alert, Place, Signal, Spending, SpendingDetail, SpendingOverview, Supplier } from '@/services/spendingService';
 
 type Handler = (args: Record<string, any>) => unknown;
 
@@ -195,6 +195,20 @@ const SUPPLIERS: Record<string, Record<string, unknown>> = {
   '99888777000166': { razao_social: 'GRÁFICA AURORA LTDA', sanctions_checked: date(0), sanctions: [] },
 };
 
+const SIGNALS: Signal[] = [
+  { code: 'sanctioned_at_signing', value: 0, threshold: 0, subject: 'CONSTRUTORA EXEMPLO LTDA', spendingIds: ['sp-c-1'], date: date(220) },
+  { code: 'term_extended', value: 160, threshold: 90, subject: 'Reforma e ampliação da UBS Jardim das Flores', spendingIds: ['sp-c-1'], date: date(220) },
+  { code: 'budget_behind', value: 13.3, threshold: 33, subject: `Saneamento · ${year}`, spendingIds: [`sp-b-${year}-Saneamento`], date: `${year}-08-28` },
+  { code: 'budget_reshuffled', value: 59.1, threshold: 30, subject: `Saneamento · ${year}`, spendingIds: [`sp-b-${year}-Saneamento`], date: `${year}-08-28` },
+];
+
+const at = (daysAgo: number) => new Date(Date.now() - daysAgo * day).toISOString();
+const ALERTS: Alert[] = [
+  { id: 'alert-1', investigationId: CITY_ID, investigation: 'Serra Alta (SP)', kind: 'term', title: 'Aditivo: +R$ 496.000,00 e +70 dias', body: 'Reforma e ampliação da UBS Jardim das Flores', spendingId: 'sp-c-1', createdAt: at(0.2), seenAt: null },
+  { id: 'alert-2', investigationId: CITY_ID, investigation: 'Serra Alta (SP)', kind: 'purchase', title: 'Licitação aberta: R$ 4.320.000,00 estimados', body: `Pavimentação asfáltica das ruas do bairro Vila Nova · propostas até ${date(-12).split('-').reverse().join('/')}`, spendingId: 'sp-p-2', createdAt: at(1), seenAt: null },
+  { id: 'alert-3', investigationId: CITY_ID, investigation: 'Serra Alta (SP)', kind: 'contract', title: 'Novo contrato: R$ 38.400,00', body: 'Pessoa física · Locação de veículo para o transporte de pacientes', spendingId: 'sp-c-4', createdAt: at(4), seenAt: at(3) },
+];
+
 const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 function suppliers(): Supplier[] {
@@ -237,8 +251,9 @@ export function spendingHandlers({ follow }: { follow: (place: Place) => string 
             purchases: totals('purchase'),
             budget: RECORDS.filter(r => r.kind === 'budget').sort((a, b) => (b.startedAt ?? '').localeCompare(a.startedAt ?? '') || (b.planned ?? 0) - (a.planned ?? 0)),
             suppliers: suppliers(),
+            signals: SIGNALS,
           }
-        : { contracts: totals('budget'), purchases: totals('budget'), budget: [], suppliers: [] },
+        : { contracts: totals('budget'), purchases: totals('budget'), budget: [], suppliers: [], signals: [] },
     list_spending: ({ investigationId, kind, query, supplier, offset, limit }): Spending[] => {
       if (investigationId !== CITY_ID) return [];
       const q = query ? plain(String(query)) : '';
@@ -256,7 +271,12 @@ export function spendingHandlers({ follow }: { follow: (place: Place) => string 
         purchase: RECORDS.find(p => p.kind === 'purchase' && p.reference === r.parent) ?? null,
         contracts: r.kind === 'purchase' ? RECORDS.filter(c => c.parent === r.reference) : [],
         supplier: (r.supplierCnpj && SUPPLIERS[r.supplierCnpj]) || null,
+        signals: SIGNALS.filter(s => s.spendingIds.includes(r.id)),
       };
+    },
+    list_alerts: ({ investigationId }) => ALERTS.filter(a => !investigationId || a.investigationId === investigationId),
+    mark_alerts_seen: ({ ids }) => {
+      for (const alert of ALERTS) if (!alert.seenAt && (!ids?.length || ids.includes(alert.id))) alert.seenAt = new Date().toISOString();
     },
   };
 }

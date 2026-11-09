@@ -1,4 +1,7 @@
+pub mod alerts;
 pub mod analyze;
+#[cfg(target_os = "android")]
+mod android;
 pub mod builtin;
 pub mod collect;
 pub mod compare;
@@ -11,6 +14,7 @@ pub mod flowsint;
 #[cfg(desktop)]
 pub mod fresh_install;
 pub mod graph;
+pub mod indicators;
 pub mod investigations;
 #[cfg(desktop)]
 pub mod live;
@@ -85,7 +89,7 @@ pub fn run() {
             }
             let data_dir = app.path().app_data_dir()?;
             builtin::set_data_dir(data_dir.clone());
-            let db_manager = tauri::async_runtime::block_on(database::DatabaseManager::open(&data_dir))
+            let db_manager = tauri::async_runtime::block_on(database::DatabaseManager::shared(&data_dir))
                 .map_err(|e| format!("Failed to open the database: {e}"))?;
             app.manage(state::AppState { db_manager });
             #[cfg(desktop)]
@@ -168,6 +172,8 @@ pub fn run() {
             spending::spending_overview,
             spending::list_spending,
             spending::get_spending,
+            alerts::list_alerts,
+            alerts::mark_alerts_seen,
             discover::get_discovery,
             discover::save_discovery,
             collect::schedule::get_collect_schedule,

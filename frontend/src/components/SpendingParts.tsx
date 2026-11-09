@@ -1,9 +1,9 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { ChevronRight } from 'lucide-react';
+import { AlertTriangle, ChevronRight } from 'lucide-react';
 import { formatDate, useI18n } from '@/i18n';
-import { daysBetween, money, moneyShort, percent, type Spending } from '@/services/spendingService';
+import { daysBetween, money, moneyShort, percent, type Signal, signalNumber, type Spending } from '@/services/spendingService';
 
 /** A purchase or a contract in a list: what, who, how much and until when; opens its record. */
 export function RecordRow({ record }: { record: Spending }) {
@@ -58,6 +58,44 @@ export function BudgetBars({ lines }: { lines: Spending[] }) {
               <div className="absolute inset-y-0 left-0 rounded-full bg-blue-200" style={{ width: width(committed) }} />
               <div className="absolute inset-y-0 left-0 rounded-full bg-blue-600" style={{ width: width(settled) }} />
             </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Signals to check, each opening its first record (none when it is `current`). */
+export function SignalList({ signals, current }: { signals: Signal[]; current?: string }) {
+  const { t, locale } = useI18n();
+  const router = useRouter();
+  return (
+    <ul className="divide-y divide-amber-100">
+      {signals.map((signal, i) => {
+        const target = signal.spendingIds.find(id => id !== current);
+        const text = t(`signal.${signal.code}`, { value: signalNumber(signal.value), threshold: signalNumber(signal.threshold) });
+        const content = (
+          <>
+            <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 text-amber-600" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm text-gray-900">{text}</span>
+              <span className="block truncate text-xs text-gray-600">
+                {signal.subject}
+                {signal.date && ` · ${formatDate(locale, signal.date.slice(0, 10))}`}
+              </span>
+            </span>
+            {target && <ChevronRight className="mt-0.5 h-4 w-4 flex-shrink-0 text-gray-400" />}
+          </>
+        );
+        return (
+          <li key={`${signal.code}-${signal.spendingIds[0] ?? i}`}>
+            {target ? (
+              <button onClick={() => router.push(`/record?id=${encodeURIComponent(target)}`)} className="flex w-full gap-3 py-2.5 text-left hover:bg-amber-50/60">
+                {content}
+              </button>
+            ) : (
+              <div className="flex gap-3 py-2.5">{content}</div>
+            )}
           </li>
         );
       })}

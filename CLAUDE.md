@@ -57,6 +57,8 @@ pnpm android:dev:mock       # the same with demo data
 pnpm android:build          # AAB for the Play Store (--apk --debug --target aarch64 for a test APK)
 ```
 
+Collection with the app closed: `gen/android/.../SyncWorker.kt` (WorkManager, every 30 min, network + battery not low) calls `VogaNative.runOnce` (src/android.rs) and notifies the alerts (POST_NOTIFICATIONS, asked by MainActivity); on mobile data `official::set_metered` makes dumps wait for Wi-Fi (an old copy is reused). WorkManager's foreground service and its permission are removed from the manifest (the Play Store would ask for a declaration). To test it: `adb shell cmd jobscheduler run -f -n androidx.work.systemjobscheduler com.voga.app <job id>` (`dumpsys jobscheduler | grep systemjobscheduler:u0a`).
+
 The Android app is the same code, focused on public spending: no live sessions, built-in models, tray, window state or self-update (the Play Store updates it). In Rust these are `#[cfg(desktop)]` (tauri-build's alias; Cargo.toml uses `cfg(any(target_os = "macos", windows, target_os = "linux"))`), with a `live::session` stub for the rest of the app; reqwest has only rustls there (no OpenSSL). `builtin`, `youtube`, `claude_code` and `flowsint/local` compile on Android and fail when used (the frontend hides them). `tauri.android.conf.json` drops the sidecar, the updater and the desktop permissions. The frontend gets `NEXT_PUBLIC_PLATFORM=android` (`IS_ANDROID` in `lib/utils.ts`) to hide what the phone lacks; below the `md` breakpoint the sidebar is a drawer under a top bar (any narrow window, so `pnpm dev:mock` at phone width shows it). `src-tauri/gen/android` (Tauri's generated Android Studio project) is committed; keystores stay in `~/.voga/android/`, never in the repo.
 
 `dev` and `build` first build the `llama-helper` sidecar (always `--release`: a debug llama.cpp is unusably slow) and copy it to `src-tauri/binaries/llama-helper-<target triple>` (git-ignored), which `bundle.externalBin` packs. `llama-cpp-2` and `llama-cpp-sys-2` are pinned to the same version (=0.1.146, as in Assunta): a newer sys crate does not compile against it.
@@ -133,7 +135,12 @@ frontend/src-tauri/src/
 │   │                 local hours + weekdays): gate() lists the closed investigations, whose due sources and
 │   │                 queued pages wait (OPEN_SOURCE / OPEN_ITEM); run_now() lets a source and its queue through
 │   └── scheduler.rs  the single worker: due sources, then the crawl queue, then missing embeddings,
-│                     then analysis, then (idle) the AI's daily source suggestions
+│                     then (idle) enrichment, termos of the biggest contracts in force (spending::terms_step), analysis,
+│                     the AI's daily source suggestions; then alerts::sweep. No AppHandle inside: progress goes through
+│                     an emitter set by start(); TURN (a mutex) serializes the app's loop and Android's background job
+│                     (run_once: turns bounded by a deadline and a timeout, then the alerts to notify);
+│                     DatabaseManager::shared opens the database once per process. PNCP runs have a 4-minute budget and
+│                     an adaptive window (cursor `span`: halved when a run runs out of time, doubled when it fits)
 ├── discover/         discovery, each investigation within its daily limits (`investigations.discovery`
 │                     JSON {pagesPerDay, aiCallsPerDay, depth ≤ 2, autoApprove}, spent in `discovery_usage`):
 │                     links.rs follows same-site article links of sources with `follow_links` (user page/rss
@@ -159,6 +166,16 @@ frontend/src-tauri/src/
 │                     a city followed twice opens the first), spending_overview, list_spending, get_spending (reads
 │                     a contract's termos at most once a day: actual = valorGlobal + Σ acréscimos, ends_at = last
 │                     vigência). valorGlobal is the planned value (some bodies put one installment in valorInicial)
+├── indicators.rs     signals to check, computed when read (spending_overview, get_spending): low_discount / over_estimate
+│                     (tenders), value_increase (> 25%, Lei 14.133 art. 125) / term_extended (> half the term) /
+│                     young_company (< 180 days) / sanctioned_at_signing (contracts), top_supplier (> 50% of a body's
+│                     year) / direct_share (dispensa + inexigibilidade > 30%), shared_partner (PARTNER_OF), budget_behind /
+│                     budget_reshuffled; limits are constants. Never an accusation: the page shows the records
+├── alerts.rs         `alerts` (unique key per investigation): sweep() after every collection turn raises new contracts,
+│                     tenders open for proposals, termos, contracts ending this week and signals, only for events of the
+│                     last 7 days (a first collection's history does not flood); Portuguese titles (Android notifies
+│                     them); list_alerts / mark_alerts_seen; take_unnotified() for the background job
+├── android.rs        JNI `Java_com_voga_app_VogaNative_runOnce` for WorkManager's SyncWorker.kt: scheduler::run_once
 ├── dashboard.rs      Home: dashboard() = each investigation's InvestigationStatus (sources/failing, documents, unread,
 │                     indexing, queued, schedule + next opening, contradictions/fulfilled per claim state
 │                     (analyze::claim_state, the Rust twin of claimsService.claimState), insights = suggestions to

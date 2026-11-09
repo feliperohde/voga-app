@@ -29,8 +29,21 @@ const SITE: &str = "PNCP";
 const TERM_START: &str = "2025-01-01";
 /// PNCP's modality codes (pregão, dispensa, concorrência…); the purchases search needs one per call.
 const MODALITIES: std::ops::RangeInclusive<u8> = 1..=13;
-/// Months fetched per run (hourly): a term's backlog takes hours, without holding the worker.
+/// Windows fetched per run (hourly): a term's backlog takes hours, without holding the worker.
 const MONTHS_PER_RUN: usize = 2;
+/// Time a run may take: a big city's month can take longer, so its window shrinks (and grows
+/// back while it fits), and the other sources are not kept waiting.
+const RUN_BUDGET_MS: i64 = 4 * 60_000;
+/// The longest window, in days (it never crosses a month either).
+const MAX_SPAN: i64 = 31;
+const OUT_OF_TIME: &str = "PNCP: out of time";
+
+/// When this run must stop (Unix ms).
+static UNTIL: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+
+fn out_of_time() -> bool {
+    crate::collect::scheduler::past_deadline() || Utc::now().timestamp_millis() >= UNTIL.load(std::sync::atomic::Ordering::Relaxed)
+}
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -186,15 +199,16 @@ fn body_name(body: &Body, unit: &Option<Unit>) -> String {
     }
 }
 
-/// The next days to collect: after the last one done, to the end of its month, never today.
-fn window(last_done: NaiveDate, today: NaiveDate) -> Option<(NaiveDate, NaiveDate)> {
+/// The next days to collect: after the last one done, `span` days at most, never past the end of
+/// its month nor today.
+fn window(last_done: NaiveDate, today: NaiveDate, span: i64) -> Option<(NaiveDate, NaiveDate)> {
     let from = last_done + Duration::days(1);
     let yesterday = today - Duration::days(1);
     if from > yesterday {
         return None;
     }
     let next_month = if from.month() == 12 { NaiveDate::from_ymd_opt(from.year() + 1, 1, 1) } else { NaiveDate::from_ymd_opt(from.year(), from.month() + 1, 1) }?;
-    Some((from, (next_month - Duration::days(1)).min(yesterday)))
+    Some((from, (next_month - Duration::days(1)).min(yesterday).min(from + Duration::days(span.max(1) - 1))))
 }
 
 /// One page of a PNCP search (204: nothing). The PNCP answers 429 when asked too often, even at
@@ -222,6 +236,9 @@ async fn all<T: serde::de::DeserializeOwned>(url: &str, size: u32) -> Result<Vec
     let mut items = Vec::new();
     let mut number = 1;
     loop {
+        if out_of_time() {
+            anyhow::bail!(OUT_OF_TIME);
+        }
         let found: Page<T> = page(&format!("{url}&pagina={number}&tamanhoPagina={size}")).await?;
         items.extend(found.data);
         if number >= found.total_paginas {
@@ -313,10 +330,21 @@ pub async fn run(ctx: &mut Ctx<'_>) -> Result<()> {
         ctx.relate(&person, &hall, "HEADS", TERM_START, json!({}), None).await?;
     }
     let start = NaiveDate::parse_from_str(TERM_START, "%Y-%m-%d")?;
+    UNTIL.store(Utc::now().timestamp_millis() + RUN_BUDGET_MS, std::sync::atomic::Ordering::Relaxed);
     for _ in 0..MONTHS_PER_RUN {
         let last_done = ctx.cursor("day").await?.and_then(|d| NaiveDate::parse_from_str(&d, "%Y-%m-%d").ok()).unwrap_or(start - Duration::days(1));
-        let Some((from, to)) = window(last_done, Utc::now().date_naive()) else { break };
-        collect_window(ctx, &ibge, &hall_name, &hall, from, to).await?;
+        let span: i64 = ctx.cursor("span").await?.and_then(|s| s.parse().ok()).unwrap_or(MAX_SPAN);
+        let Some((from, to)) = window(last_done, Utc::now().date_naive(), span) else { break };
+        match collect_window(ctx, &ibge, &hall_name, &hall, from, to).await {
+            Ok(()) => ctx.set_cursor("span", &(span * 2).min(MAX_SPAN).to_string()).await?,
+            // Out of time: the records read so far are saved; the next run takes fewer days
+            Err(e) if e.to_string() == OUT_OF_TIME => {
+                log::info!("PNCP: {hall_name}: {} days did not fit in a run, next time {}", (to - from).num_days() + 1, (span / 2).max(1));
+                ctx.set_cursor("span", &(span / 2).max(1).to_string()).await?;
+                break;
+            }
+            Err(e) => return Err(e),
+        }
     }
     Ok(())
 }
@@ -467,10 +495,14 @@ mod tests {
     #[test]
     fn windows_stay_in_a_month_and_never_reach_today() {
         let d = |s: &str| NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap();
-        assert_eq!(window(d("2024-12-31"), d("2026-10-15")), Some((d("2025-01-01"), d("2025-01-31"))));
-        assert_eq!(window(d("2025-12-31"), d("2026-10-15")), Some((d("2026-01-01"), d("2026-01-31"))));
-        assert_eq!(window(d("2026-09-30"), d("2026-10-15")), Some((d("2026-10-01"), d("2026-10-14"))));
-        assert_eq!(window(d("2026-10-14"), d("2026-10-15")), None);
+        assert_eq!(window(d("2024-12-31"), d("2026-10-15"), 31), Some((d("2025-01-01"), d("2025-01-31"))));
+        assert_eq!(window(d("2025-12-31"), d("2026-10-15"), 31), Some((d("2026-01-01"), d("2026-01-31"))));
+        assert_eq!(window(d("2026-09-30"), d("2026-10-15"), 31), Some((d("2026-10-01"), d("2026-10-14"))));
+        assert_eq!(window(d("2026-10-14"), d("2026-10-15"), 31), None);
+        // A big city's window, shrunk after a run that did not fit
+        assert_eq!(window(d("2025-01-31"), d("2026-10-15"), 7), Some((d("2025-02-01"), d("2025-02-07"))));
+        assert_eq!(window(d("2025-02-27"), d("2026-10-15"), 7), Some((d("2025-02-28"), d("2025-02-28"))));
+        assert_eq!(window(d("2025-02-27"), d("2026-10-15"), 0), Some((d("2025-02-28"), d("2025-02-28"))));
     }
 
     #[tokio::test]

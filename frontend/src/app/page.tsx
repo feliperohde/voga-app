@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, GitCompareArrows, Settings } from 'lucide-react';
+import { ArrowRight, Bell, GitCompareArrows, Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ThinkingOrb } from '@/components/ThinkingOrb';
 import { VogaMark } from '@/components/VogaMark';
@@ -20,6 +20,7 @@ import { useLiveState } from '@/hooks/useLiveState';
 import { useI18n } from '@/i18n';
 import { dashboardService, type InvestigationStatus, type PersonScore } from '@/services/dashboardService';
 import { feedService, type FeedItem } from '@/services/feedService';
+import { spendingService } from '@/services/spendingService';
 import type { InvestigationKind } from '@/services/investigationService';
 import { cn, IS_ANDROID } from '@/lib/utils';
 
@@ -71,6 +72,7 @@ function Dashboard() {
   const [statuses, setStatuses] = useState<InvestigationStatus[] | null>(null);
   const [news, setNews] = useState<FeedItem[]>([]);
   const [scores, setScores] = useState<PersonScore[]>([]);
+  const [unseen, setUnseen] = useState(0);
   const [creating, setCreating] = useState<InvestigationKind | null>(null);
   // Picking investigations and subjects to open together (null: not picking)
   const [picked, setPicked] = useState<string[] | null>(null);
@@ -86,6 +88,7 @@ function Dashboard() {
     setStatuses(statuses);
     setNews(news.items);
     setScores(scores);
+    setUnseen((await spendingService.alerts().catch(() => [])).filter(a => !a.seenAt).length);
   }, []);
 
   useEffect(() => {
@@ -166,6 +169,21 @@ function Dashboard() {
                 <span className="truncate">{progress.analyzing ? t('collect.analyzing') : progress.queued > 0 ? t('collect.runningQueued', { count: progress.queued }) : t('collect.running')}</span>
               </span>
             )}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="relative"
+              onClick={() => router.push('/alerts')}
+              title={unseen > 0 ? t('alerts.unseen', { count: unseen }) : t('nav.alerts')}
+              aria-label={unseen > 0 ? t('alerts.unseen', { count: unseen }) : t('nav.alerts')}
+            >
+              <Bell className="h-5 w-5" />
+              {unseen > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 min-w-[1.1rem] rounded-full bg-blue-600 px-1 text-center text-[10px] font-semibold leading-[1.1rem] text-white">
+                  {unseen > 99 ? '99+' : unseen}
+                </span>
+              )}
+            </Button>
             <Button variant="ghost" size="icon" onClick={() => router.push('/settings')} title={t('nav.settings')} aria-label={t('nav.settings')}>
               <Settings className="h-5 w-5" />
             </Button>

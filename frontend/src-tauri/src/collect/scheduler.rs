@@ -4,9 +4,15 @@
 //! (schedule.rs) says whether it may collect now and at what pace.
 //!
 //! ponytail: sequential on purpose; a per-host pool would collect faster if queues grow long.
+//!
+//! The app runs it from `start`; on Android, the system's background job runs `run_once` (in the
+//! same process when the app is open): TURN keeps them from running at the same time, and a
+//! deadline ends the job's turn in time.
 
 use chrono::{Duration, Utc};
 use serde::Serialize;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tokio::sync::Notify;
@@ -93,19 +99,48 @@ pub fn snapshot() -> Progress {
     progress().lock().map(|p| p.clone()).unwrap_or_default()
 }
 
-fn report<R: Runtime>(app: &AppHandle<R>, update: impl FnOnce(&mut Progress)) {
+/// Where the progress goes: the app's window (set by `start`); nowhere in a background job.
+type ProgressSink = Box<dyn Fn(&Progress) + Send + Sync>;
+fn emitter() -> &'static OnceLock<ProgressSink> {
+    static EMITTER: OnceLock<ProgressSink> = OnceLock::new();
+    &EMITTER
+}
+
+fn report(update: impl FnOnce(&mut Progress)) {
     if let Ok(mut progress) = progress().lock() {
         update(&mut progress);
-        let _ = app.emit(PROGRESS_EVENT, progress.clone());
+        if let Some(emit) = emitter().get() {
+            emit(&progress);
+        }
     }
 }
 
+/// One turn at a time in the process: the app's loop and Android's background job.
+static TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+/// When the current turn must end (Unix ms; 0: no limit). The loops stop between steps, and
+/// long sources (the PNCP) between pages.
+static DEADLINE: AtomicI64 = AtomicI64::new(0);
+
+pub fn past_deadline() -> bool {
+    let deadline = DEADLINE.load(Ordering::Relaxed);
+    deadline > 0 && Utc::now().timestamp_millis() >= deadline
+}
+
 pub fn start<R: Runtime>(app: AppHandle<R>) {
+    let handle = app.clone();
+    let _ = emitter().set(Box::new(move |progress: &Progress| {
+        let _ = handle.emit(PROGRESS_EVENT, progress.clone());
+    }));
+    let pool = app.state::<AppState>().db_manager.pool().clone();
+    let Ok(app_data_dir) = app.path().app_data_dir() else {
+        log::error!("Collect: no app data folder");
+        return;
+    };
     tauri::async_runtime::spawn(async move {
         loop {
-            if let Err(e) = tick(&app).await {
+            if let Err(e) = turn(&pool, &app_data_dir).await {
                 log::error!("Collect: tick failed: {e}");
-                report(&app, |p| p.running = false);
+                report(|p| p.running = false);
             }
             tokio::select! {
                 _ = tokio::time::sleep(TICK) => {}
@@ -113,6 +148,68 @@ pub fn start<R: Runtime>(app: AppHandle<R>) {
             }
         }
     });
+}
+
+async fn turn(pool: &sqlx::SqlitePool, app_data_dir: &Path) -> anyhow::Result<()> {
+    let _turn = TURN.lock().await;
+    tick(pool, app_data_dir).await?;
+    crate::alerts::sweep(pool).await
+}
+
+/// Sources due or pages ready that the schedules let through now.
+async fn work_left(pool: &sqlx::SqlitePool) -> anyhow::Result<bool> {
+    let gate = schedule::gate(pool).await?;
+    let (due,): (i64,) = sqlx::query_as(&format!("SELECT COUNT(*) FROM sources WHERE status = 'active' AND next_run_at <= ?3 AND {OPEN_SOURCE}"))
+        .bind(&gate.closed)
+        .bind(&gate.asked)
+        .bind(schedule_time(Utc::now()))
+        .fetch_one(pool)
+        .await?;
+    let (ready,): (i64,) = sqlx::query_as(&format!("SELECT COUNT(*) FROM crawl_queue WHERE status = 'pending' AND next_attempt_at <= ?3 AND {OPEN_ITEM}"))
+        .bind(&gate.closed)
+        .bind(&gate.asked)
+        .bind(schedule_time(Utc::now()))
+        .fetch_one(pool)
+        .await?;
+    Ok(due + ready > 0)
+}
+
+/// A background job's collection (Android's WorkManager, android.rs): turns until nothing is due
+/// or `budget` runs out, then the alerts not notified yet (JSON), for the job to show.
+pub async fn run_once(app_data_dir: PathBuf, budget: std::time::Duration) -> anyhow::Result<String> {
+    let db = crate::database::DatabaseManager::shared(&app_data_dir).await?;
+    let pool = db.pool();
+    let deadline = Utc::now().timestamp_millis() + budget.as_millis() as i64;
+    DEADLINE.store(deadline, Ordering::Relaxed);
+    // ponytail: a fixed number of turns; each one is bounded by the deadline anyway
+    for _ in 0..20 {
+        let left = deadline - Utc::now().timestamp_millis();
+        if left <= 0 {
+            break;
+        }
+        // The loops stop at the deadline between steps; a request hanging past it (a server that
+        // never answers) is dropped here, or Android would end the job before the alerts
+        match tokio::time::timeout(std::time::Duration::from_millis(left as u64), turn(pool, &app_data_dir)).await {
+            Ok(Ok(())) => {}
+            Ok(Err(e)) => {
+                log::warn!("Background: {e}");
+                break;
+            }
+            Err(_) => {
+                log::info!("Background: out of time");
+                break;
+            }
+        }
+        if past_deadline() || !work_left(pool).await.unwrap_or(false) {
+            break;
+        }
+    }
+    DEADLINE.store(0, Ordering::Relaxed);
+    // A turn cut short did not get to its alerts
+    if let Err(e) = crate::alerts::sweep(pool).await {
+        log::warn!("Background: alerts: {e}");
+    }
+    Ok(serde_json::to_string(&crate::alerts::take_unnotified(pool).await?)?)
 }
 
 /// What each investigation has left in this run: the due sources not run yet and the queued
@@ -144,10 +241,8 @@ async fn queued(pool: &sqlx::SqlitePool, gate: &Gate) -> i64 {
         .map_or(0, |(n,)| n)
 }
 
-async fn tick<R: Runtime>(app: &AppHandle<R>) -> anyhow::Result<()> {
-    let state = app.state::<AppState>();
-    let pool = state.db_manager.pool();
-    let app_data_dir = app.path().app_data_dir()?;
+async fn tick(pool: &sqlx::SqlitePool, app_data_dir: &Path) -> anyhow::Result<()> {
+    let app_data_dir = app_data_dir.to_path_buf();
     let embedder = indexer::embedder(pool).await?;
     let now = || schedule_time(Utc::now());
     schedule::settle(pool).await;
@@ -165,7 +260,7 @@ async fn tick<R: Runtime>(app: &AppHandle<R>) -> anyhow::Result<()> {
     let pending = queued(pool, &gate).await;
     if due.is_empty() && pending == 0 {
         if !snapshot().runs.is_empty() {
-            report(app, |p| p.runs.clear());
+            report(|p| p.runs.clear());
         }
         indexer::embed_missing(pool, &embedder, EMBED_BATCH).await.ok();
         score(pool, &embedder).await;
@@ -173,17 +268,21 @@ async fn tick<R: Runtime>(app: &AppHandle<R>) -> anyhow::Result<()> {
         if let Err(e) = super::thumbs::step(pool, &app_data_dir).await {
             log::warn!("Thumbs: {e}");
         }
-        return analyze_step(app, pool, &embedder).await;
+        crate::spending::terms_step(pool).await;
+        return analyze_step(pool, &embedder).await;
     }
     let to_do = left(pool, &gate, &due).await;
-    report(app, |p| {
+    report(|p| {
         *p = Progress { running: true, queued: pending, runs: std::mem::take(&mut p.runs), ..Default::default() };
         tally(&mut p.runs, &to_do, None);
     });
 
     let mut schedules: HashMap<String, Schedule> = HashMap::new();
     for (i, source) in due.iter().enumerate() {
-        report(app, |p| {
+        if past_deadline() {
+            break;
+        }
+        report(|p| {
             p.current = Some(source.title.clone().unwrap_or_else(|| source.url.clone()));
             p.investigation_id = Some(source.investigation_id.clone());
         });
@@ -213,7 +312,7 @@ async fn tick<R: Runtime>(app: &AppHandle<R>) -> anyhow::Result<()> {
         .await?;
         let pending = queued(pool, &gate).await;
         let to_do = left(pool, &gate, &due[i + 1..]).await;
-        report(app, |p| {
+        report(|p| {
             p.queued = pending;
             if matches!(source.kind.as_str(), "page" | "youtube_video") || super::official::KINDS.contains(&source.kind.as_str()) {
                 p.collected += new;
@@ -223,6 +322,9 @@ async fn tick<R: Runtime>(app: &AppHandle<R>) -> anyhow::Result<()> {
     }
 
     for _ in 0..ITEMS_PER_TICK {
+        if past_deadline() {
+            break;
+        }
         let item: Option<QueueItem> = sqlx::query_as(&format!(
             "SELECT id, investigation_id, source_id, url, kind, title, published_at, attempts, via, depth FROM crawl_queue
              WHERE status = 'pending' AND next_attempt_at <= ?3 AND {OPEN_ITEM} ORDER BY id LIMIT 1"
@@ -233,7 +335,7 @@ async fn tick<R: Runtime>(app: &AppHandle<R>) -> anyhow::Result<()> {
         .fetch_optional(pool)
         .await?;
         let Some(item) = item else { break };
-        report(app, |p| {
+        report(|p| {
             p.current = Some(item.title.clone().unwrap_or_else(|| item.url.clone()));
             p.investigation_id = Some(item.investigation_id.clone());
         });
@@ -254,7 +356,7 @@ async fn tick<R: Runtime>(app: &AppHandle<R>) -> anyhow::Result<()> {
             .await?;
         let pending = queued(pool, &gate).await;
         let to_do = left(pool, &gate, &[]).await;
-        report(app, |p| {
+        report(|p| {
             p.queued = pending;
             p.collected += usize::from(matches!(result, Ok(true)));
             tally(&mut p.runs, &to_do, Some(&item.investigation_id));
@@ -263,7 +365,7 @@ async fn tick<R: Runtime>(app: &AppHandle<R>) -> anyhow::Result<()> {
 
     indexer::embed_missing(pool, &embedder, EMBED_BATCH).await.ok();
     score(pool, &embedder).await;
-    report(app, |p| {
+    report(|p| {
         p.running = false;
         p.current = None;
         p.investigation_id = None;
@@ -279,8 +381,8 @@ async fn tick<R: Runtime>(app: &AppHandle<R>) -> anyhow::Result<()> {
         wake();
         return Ok(());
     }
-    report(app, |p| p.runs.clear());
-    analyze_step(app, pool, &embedder).await
+    report(|p| p.runs.clear());
+    analyze_step(pool, &embedder).await
 }
 
 /// The Feed's relevance of what was just embedded.
@@ -291,7 +393,7 @@ async fn score(pool: &sqlx::SqlitePool, embedder: &dyn EmbeddingProvider) {
 }
 
 /// Lets the AI read a few documents, when it is on and a model is set up; wakes again if more wait.
-async fn analyze_step<R: Runtime>(app: &AppHandle<R>, pool: &sqlx::SqlitePool, embedder: &dyn EmbeddingProvider) -> anyhow::Result<()> {
+async fn analyze_step(pool: &sqlx::SqlitePool, embedder: &dyn EmbeddingProvider) -> anyhow::Result<()> {
     // A live session's checks come first; what waits is read once it is over
     if crate::live::session::busy() {
         return Ok(());
@@ -305,12 +407,12 @@ async fn analyze_step<R: Runtime>(app: &AppHandle<R>, pool: &sqlx::SqlitePool, e
     }
     // No model configured yet: nothing to do until there is one
     let Ok(llm) = ConfiguredChatModel::from_settings(pool).await.map(ConfiguredChatModel::deterministic) else { return Ok(()) };
-    report(app, |p| {
+    report(|p| {
         p.running = true;
         p.analyzing = true;
     });
-    let result = analyze::run_batch(pool, embedder, &llm, ANALYZE_PER_TICK, |title| report(app, |p| p.current = Some(title.to_string()))).await;
-    report(app, |p| {
+    let result = analyze::run_batch(pool, embedder, &llm, ANALYZE_PER_TICK, |title| report(|p| p.current = Some(title.to_string()))).await;
+    report(|p| {
         p.running = false;
         p.analyzing = false;
         p.current = None;
