@@ -5,10 +5,31 @@ As versões mais recentes ficam no topo. Cada entrada descreve, para quem usa o 
 ## [0.5.0] - 2026-11-09
 
 ### Novidades
-- **Voga no Android, em testes.** O Voga agora também roda em celulares Android. Ele abre as suas investigações, coleta os dados oficiais e as notícias e mostra tudo no celular, com o menu de páginas num botão no alto da tela. As sessões ao vivo, os debates, os vídeos do YouTube, os modelos de IA integrados e o flowsint ficam só no computador. No celular, a IA é opcional: em **Configurações › IA**, você conecta um provedor que já usa, e sem ela a busca funciona por palavras-chave.
+- **Acompanhar uma cidade.** Em **Início › Acompanhar uma cidade**, ou no guia em **Uma cidade**, você busca a cidade pelo nome. O Voga passa a coletar, dos registros oficiais, as licitações e os contratos da prefeitura publicados no PNCP desde janeiro de 2025 e o orçamento por área (saúde, educação, urbanismo…) do SICONFI, do Tesouro Nacional. Não precisa de IA.
+- **Previsto e realizado, lado a lado.** A página da cidade mostra:
+  - quanto do orçamento do ano cada área já gastou (liquidado), do quanto estava previsto;
+  - as licitações, com o valor estimado e o homologado;
+  - os contratos, com o valor e o prazo de quando foram assinados e de agora;
+  - os maiores fornecedores, com um aviso quando algum está numa lista de sanções.
+  
+  Toque num fornecedor para ver os contratos dele, ou busque por objeto, órgão ou CNPJ.
+- **Os aditivos de cada contrato.** Ao abrir um contrato, o Voga busca no PNCP os termos aditivos e mostra o que cada um mudou: o valor acrescido, os dias a mais e a nova vigência. O contrato também traz a licitação de origem e os dados da empresa na Receita e nas listas de sanções, com as datas, para você conferir. Uma sanção é um fato publicado, não uma acusação.
+- **Voga no Android, em testes.** O Voga agora também roda em celulares Android, e no celular as cidades aparecem primeiro. As sessões ao vivo, os debates, os vídeos do YouTube, os modelos de IA integrados e o flowsint ficam só no computador. No celular, a IA é opcional: em **Configurações › IA**, você conecta um provedor que já usa, e sem ela a busca funciona por palavras-chave.
+
+### Mudanças
+- **Contratos coletados de novo.** As prefeituras que você já acompanha são coletadas outra vez desde o início do mandato, para preencher a página nova. As notícias e os documentos já guardados não se repetem.
+- **Fornecedores no Mapa.** A prefeitura agora aparece ligada aos maiores fornecedores de cada ano, com o total contratado no ano. Antes, só apareciam os fornecedores que já estavam no Mapa, e dois contratos da mesma empresa assinados no mesmo dia viravam um só.
+- **Sanções conferidas para todos.** Toda empresa contratada pela prefeitura passa a ser conferida nas listas de sanções, não só as que já estavam no Mapa.
+
+### Correções
+- Prefeituras que publicam no PNCP sem informar o poder (como Jales, SP) ficavam de fora: as licitações e os contratos delas agora são coletados. Só a Câmara Municipal e o Judiciário ficam de fora.
 
 ### Limitações conhecidas
-- A versão Android ainda não está na Play Store e só coleta com o app aberto. As próximas versões trazem o acompanhamento de cidades (licitações, contratos, orçamento e obras), os sinais para conferir e os alertas com o app fechado.
+- O orçamento mostra o valor liquidado (a despesa reconhecida), não o pago: o relatório do SICONFI por área não traz o pagamento.
+- O valor com aditivos e o prazo atual de um contrato aparecem quando você o abre, que é quando o Voga lê os termos no PNCP.
+- As obras do Obrasgov ainda não entram: a API pública está lenta e não filtra as obras por cidade de forma confiável.
+- Numa cidade grande, o mandato inteiro leva algumas horas para chegar, dois meses por vez.
+- A versão Android ainda não está na Play Store e só coleta com o app aberto. Os sinais para conferir e os alertas com o app fechado vêm nas próximas versões.
 
 ## [0.4.0] - 2026-10-30
 

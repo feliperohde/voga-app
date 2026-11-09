@@ -22,7 +22,7 @@ import { useInvestigation } from '@/contexts/InvestigationContext';
 import { useCollectProgress } from '@/hooks/useCollectProgress';
 import { useLiveState } from '@/hooks/useLiveState';
 import { useI18n } from '@/i18n';
-import { KIND_ICON, navPages } from '@/lib/nav';
+import { KIND_ICON, navPages, overviewHref } from '@/lib/nav';
 import type { InvestigationKind } from '@/services/investigationService';
 
 export const SIDEBAR_WIDTH = 220;
@@ -59,15 +59,15 @@ function ContextPicker({ onNew }: { onNew: (kind: InvestigationKind) => void }) 
   const { investigations, context, scope, open } = useInvestigation();
   const label = context?.kind === 'journal' ? t('nav.journal') : scope.map(i => i.name).join(' × ');
   const caption =
-    context?.kind === 'journal' ? t('home.journal') : scope.length > 1 ? t('compare.caption') : scope[0]?.kind === 'interest' ? t('investigation.kind.interest') : t('investigation.label');
+    context?.kind === 'journal' ? t('home.journal') : scope.length > 1 ? t('compare.caption') : scope[0]?.kind === 'interest' ? t('investigation.kind.interest') : scope[0]?.kind === 'spending' ? t('investigation.kind.spending') : t('investigation.label');
   const others = investigations.filter(i => !scope.some(s => s.id === i.id));
   const group = (kind: InvestigationKind) => investigations.filter(i => i.kind === kind);
-  const item = (id: string, name: string) => (
+  const item = (id: string, name: string, kind: InvestigationKind = 'politics') => (
     <DropdownMenuItem
       key={id}
       onSelect={() => {
         open({ kind: 'investigation', ids: [id] });
-        router.push('/investigation');
+        router.push(overviewHref(kind));
       }}
     >
       <Check className={`mr-2 h-4 w-4 ${scope.length === 1 && scope[0].id === id ? '' : 'invisible'}`} />
@@ -115,6 +115,8 @@ function ContextPicker({ onNew }: { onNew: (kind: InvestigationKind) => void }) 
         )}
         {group('politics').length > 0 && <DropdownMenuLabel className="text-xs text-gray-500">{t('home.investigations')}</DropdownMenuLabel>}
         {group('politics').map(i => item(i.id, i.name))}
+        {group('spending').length > 0 && <DropdownMenuLabel className="text-xs text-gray-500">{t('home.cities')}</DropdownMenuLabel>}
+        {group('spending').map(i => item(i.id, i.name, 'spending'))}
         <DropdownMenuItem onSelect={() => onNew('politics')}>
           <Plus className="mr-2 h-4 w-4" /> {t('investigation.new')}
         </DropdownMenuItem>
@@ -190,7 +192,7 @@ function Pages() {
               active={false}
               onClick={() => {
                 open({ kind: 'investigation', ids: [investigation.id] });
-                router.push('/investigation');
+                router.push(overviewHref(investigation.kind));
               }}
             />
           ))}

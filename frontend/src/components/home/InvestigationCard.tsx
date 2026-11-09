@@ -193,12 +193,15 @@ export function InvestigationCard({
         <StatusBadge status={status} run={run} />
         {onDelete && picked === undefined && <CardMenu name={status.name} onDelete={onDelete} />}
       </div>
-      <HighlightBlock highlight={status.latest} onOpen={() => (picked !== undefined ? onOpen() : status.latest && onHighlight(status.latest))} />
+      {/* A city has no promises or findings: its sources and records */}
+      {status.kind !== 'spending' && (
+        <HighlightBlock highlight={status.latest} onOpen={() => (picked !== undefined ? onOpen() : status.latest && onHighlight(status.latest))} />
+      )}
       <div className="grid grid-cols-4 gap-2">
         <Figure value={status.sources} label={t('home.sources')} alert={status.failing > 0 ? t('status.failingShort', { count: status.failing }) : null} />
         <Figure value={status.documents} label={t('home.documents')} />
-        <Figure value={status.insights} label={t('status.insights')} />
-        <Figure value={status.contradictions.confirmed} label={t('status.contradictions')} />
+        {status.kind !== 'spending' && <Figure value={status.insights} label={t('status.insights')} />}
+        {status.kind !== 'spending' && <Figure value={status.contradictions.confirmed} label={t('status.contradictions')} />}
       </div>
       <p className="mt-auto truncate text-xs text-gray-500">{footer.join(' · ')}</p>
     </div>

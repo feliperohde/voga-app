@@ -275,6 +275,8 @@ async fn save(pool: &SqlitePool, target: TargetInput) -> CommandResult<String> {
     let aliases = serde_json::to_string(&aliases).map_err(err)?;
     let (investigation_kind,): (String,) = sqlx::query_as("SELECT kind FROM investigations WHERE id = ?").bind(&target.investigation_id).fetch_one(pool).await.map_err(err)?;
     let interest = investigation_kind == "interest";
+    // A city's money is followed through its official sources only (spending.rs)
+    let spending = investigation_kind == "spending";
     let query = target_query(interest, &target.kind, &name);
     let id = match target.id {
         Some(id) => {
@@ -309,11 +311,13 @@ async fn save(pool: &SqlitePool, target: TargetInput) -> CommandResult<String> {
                 .await
                 .map_err(err)?;
             // The phone has no yt-dlp (collect/youtube.rs)
-            let searches = TARGET_SEARCHES.into_iter().filter(|(kind, _)| !(interest && *kind == "gazette_search") && !(cfg!(mobile) && *kind == "youtube_search"));
+            let searches = TARGET_SEARCHES
+                .into_iter()
+                .filter(|(kind, _)| !spending && !(interest && *kind == "gazette_search") && !(cfg!(mobile) && *kind == "youtube_search"));
             for (kind, every_minutes) in searches {
                 insert_source(pool, &target.investigation_id, Some(&id), kind, &query, Some(&name), every_minutes, "target").await.map_err(err)?;
             }
-            if crate::discover::websearch::configured(pool).await {
+            if !spending && crate::discover::websearch::configured(pool).await {
                 insert_source(pool, &target.investigation_id, Some(&id), "web_search", &query, Some(&name), 1440, "target").await.map_err(err)?;
             }
             scheduler::wake();

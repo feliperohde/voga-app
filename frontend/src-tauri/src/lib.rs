@@ -36,6 +36,7 @@ pub mod providers;
 pub mod rag;
 pub mod scandals;
 pub mod settings;
+pub mod spending;
 pub mod state;
 #[cfg(desktop)]
 pub mod tray;
@@ -162,6 +163,11 @@ pub fn run() {
             feed::set_document_flags,
             graph::investigation_graph,
             enrich::enrich_entity,
+            spending::find_spending,
+            spending::follow_spending,
+            spending::spending_overview,
+            spending::list_spending,
+            spending::get_spending,
             discover::get_discovery,
             discover::save_discovery,
             collect::schedule::get_collect_schedule,

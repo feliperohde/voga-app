@@ -2,13 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { BookOpen, Check, Globe, Hash, Landmark, MessageCircle, Newspaper, Plus, Radio, Rss, ScanSearch, Search, Trash2, Youtube, type LucideIcon } from 'lucide-react';
+import { Banknote, BookOpen, Check, Globe, Hash, Landmark, MessageCircle, Newspaper, Plus, Radio, Rss, ScanSearch, Search, Trash2, Youtube, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { OfficialPicker } from '@/components/OfficialDialog';
+import { FollowCity } from '@/components/FollowCity';
+import { IS_ANDROID } from '@/lib/utils';
 import { ThinkingOrb } from '@/components/ThinkingOrb';
 import { useInvestigation } from '@/contexts/InvestigationContext';
 import { useI18n, type MessageKey } from '@/i18n';
@@ -30,10 +32,13 @@ const STEP_LABEL: Record<Step, MessageKey> = {
   done: 'wizard.step.done',
 };
 
-/** The two kinds, each with examples of what people follow with it. */
+/** The kinds, each with examples of what people follow with it. A city's money comes first on the phone. */
+const SPENDING_KIND = { kind: 'spending' as const, icon: Banknote, examples: ['wizard.kind.spending.example1', 'wizard.kind.spending.example2', 'wizard.kind.spending.example3'] as MessageKey[] };
 const KINDS: { kind: InvestigationKind; icon: LucideIcon; examples: MessageKey[] }[] = [
+  ...(IS_ANDROID ? [SPENDING_KIND] : []),
   { kind: 'politics', icon: Landmark, examples: ['wizard.kind.politics.example1', 'wizard.kind.politics.example2', 'wizard.kind.politics.example3'] },
   { kind: 'interest', icon: Hash, examples: ['wizard.kind.interest.example1', 'wizard.kind.interest.example2', 'wizard.kind.interest.example3'] },
+  ...(IS_ANDROID ? [] : [SPENDING_KIND]),
 ];
 
 /** What a person can add by hand, each explained with a real case. */
@@ -52,7 +57,7 @@ const AUTOMATIC: { kind: SourceKind; icon: LucideIcon }[] = [
   { kind: 'web_search', icon: ScanSearch },
 ];
 
-const OFFICIAL_KINDS: SourceKind[] = ['camara_deputado', 'senado_senador', 'tse_candidato', 'transparencia_emendas', 'alesp_deputado', 'pncp_prefeitura', 'emendas_estaduais'];
+const OFFICIAL_KINDS: SourceKind[] = ['camara_deputado', 'senado_senador', 'tse_candidato', 'transparencia_emendas', 'alesp_deputado', 'pncp_prefeitura', 'emendas_estaduais', 'siconfi_rreo'];
 
 const splitAliases = (aliases: string) =>
   aliases
@@ -116,7 +121,7 @@ export function InvestigationWizard({ kind: chosen, onDone }: { kind?: Investiga
   const { refresh, select } = useInvestigation();
   // A kind chosen beforehand (Home's cards) skips its step
   const [step, setStep] = useState<Step>(chosen ? 'subject' : 'kind');
-  const [kind, setKind] = useState<InvestigationKind>(chosen ?? 'politics');
+  const [kind, setKind] = useState<InvestigationKind>(chosen ?? KINDS[0].kind);
   const [entries, setEntries] = useState<Entry[]>([{ name: '', aliases: '' }]);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -138,10 +143,14 @@ export function InvestigationWizard({ kind: chosen, onDone }: { kind?: Investiga
   }, [step]);
 
   const interest = kind === 'interest';
+  const spending = kind === 'spending';
   const people = targets.filter(target => target.kind === 'person');
   // Before the investigation exists, a political one is expected to have someone to link
   const withOfficial = !interest && (!created || people.length > 0);
-  const steps: Step[] = [...(chosen ? [] : (['kind'] as const)), 'subject', ...(withOfficial ? (['official'] as const) : []), 'sources', 'done'];
+  // A city: found and followed in one step, its sources made for it
+  const steps: Step[] = spending
+    ? [...(chosen ? [] : (['kind'] as const)), 'subject']
+    : [...(chosen ? [] : (['kind'] as const)), 'subject', ...(withOfficial ? (['official'] as const) : []), 'sources', 'done'];
   const next = () => setStep(steps[steps.indexOf(step) + 1]);
   const typed = entries.filter(entry => entry.name.trim());
   const first = typed[0]?.name.trim() ?? '';
@@ -211,7 +220,7 @@ export function InvestigationWizard({ kind: chosen, onDone }: { kind?: Investiga
         return (
           <div className="space-y-5">
             <Heading title={t('wizard.kind.title')} help={t('wizard.kind.help')} />
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-3">
               {KINDS.map(option => {
                 const selected = kind === option.kind;
                 const Icon = option.icon;
@@ -241,6 +250,7 @@ export function InvestigationWizard({ kind: chosen, onDone }: { kind?: Investiga
                 );
               })}
             </div>
+            {!spending && (
             <Example
               title={t(interest ? 'wizard.case.interest.title' : 'wizard.case.politics.title')}
               lines={
@@ -249,13 +259,34 @@ export function InvestigationWizard({ kind: chosen, onDone }: { kind?: Investiga
                   : [t('wizard.case.politics.1'), t('wizard.case.politics.2'), t('wizard.case.politics.3'), t('wizard.case.politics.4')]
               }
             />
+            )}
             <div className="flex justify-end">
-              <Button onClick={next}>{t(interest ? 'wizard.kind.nextInterest' : 'wizard.kind.nextPolitics')}</Button>
+              <Button onClick={next}>{t(spending ? 'wizard.kind.nextSpending' : interest ? 'wizard.kind.nextInterest' : 'wizard.kind.nextPolitics')}</Button>
             </div>
           </div>
         );
 
       case 'subject':
+        if (spending) {
+          return (
+            <div className="space-y-5">
+              <Heading title={t('wizard.city.title')} help={t('wizard.city.help')} />
+              <FollowCity
+                onFollowed={async id => {
+                  await refresh();
+                  select(id);
+                  onDone?.();
+                  router.push('/spending');
+                }}
+              />
+              {!chosen && (
+                <Button variant="ghost" onClick={() => setStep('kind')}>
+                  {t('common.back')}
+                </Button>
+              )}
+            </div>
+          );
+        }
         return (
           <div className="space-y-5">
             <Heading title={t(interest ? 'wizard.subject.title.interest' : 'wizard.subject.title')} help={t(interest ? 'wizard.subject.help.interest' : 'wizard.subject.help')} />

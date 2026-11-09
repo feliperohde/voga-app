@@ -21,7 +21,7 @@ import { useI18n } from '@/i18n';
 import { dashboardService, type InvestigationStatus, type PersonScore } from '@/services/dashboardService';
 import { feedService, type FeedItem } from '@/services/feedService';
 import type { InvestigationKind } from '@/services/investigationService';
-import { cn } from '@/lib/utils';
+import { cn, IS_ANDROID } from '@/lib/utils';
 
 /** How often Home reads the numbers again while the worker reports progress. */
 const RELOAD_MS = 5000;
@@ -127,7 +127,27 @@ function Dashboard() {
 
   const politics = statuses?.filter(s => s.kind === 'politics') ?? [];
   const interests = statuses?.filter(s => s.kind === 'interest') ?? [];
+  const cities = statuses?.filter(s => s.kind === 'spending') ?? [];
   const run = (id: string) => progress?.runs.find(r => r.investigationId === id);
+  // Cities come first on the phone (its focus), after the investigations on the computer
+  const citiesSection = (
+    <Section title={t('home.cities')} help={t('home.citiesHelp')}>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {cities.map(status => (
+          <InvestigationCard
+            key={status.id}
+            status={status}
+            run={run(status.id)}
+            picked={picked ? picked.includes(status.id) : undefined}
+            onOpen={() => (picked ? pick(status.id) : openInvestigation(status.id, '/spending'))}
+            onHighlight={() => openInvestigation(status.id, '/spending')}
+            onDelete={() => deleteInvestigation(status).catch(() => {})}
+          />
+        ))}
+        <AddCard label={t('home.newCity')} help={t('home.newCityHelp')} onClick={() => setCreating('spending')} />
+      </div>
+    </Section>
+  );
 
   return (
     <div>
@@ -162,6 +182,7 @@ function Dashboard() {
           </div>
         ) : (
           <>
+            {IS_ANDROID && citiesSection}
             <Section title={t('home.investigations')} help={t('home.investigationsHelp')} action={(politics.length > 0 || interests.length > 0) && compareButton}>
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {politics.map(status => (
@@ -178,6 +199,8 @@ function Dashboard() {
                 <AddCard label={t('investigation.new')} help={t('home.newInvestigationHelp')} onClick={() => setCreating('politics')} />
               </div>
             </Section>
+
+            {!IS_ANDROID && citiesSection}
 
             <Section
               title={t('home.journal')}

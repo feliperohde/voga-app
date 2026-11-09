@@ -178,13 +178,16 @@ pub async fn load(pool: &SqlitePool, investigation_id: &str, options: GraphOptio
     let authored: std::collections::HashSet<&str> = links.iter().filter(|l| l.label == "AUTHORED").map(|l| l.target.as_str()).collect();
     // Amendments whose money is traced (who received it, which contract it paid)
     let paying: std::collections::HashSet<&str> = links.iter().filter(|l| l.label == "PAID_TO" || l.label == "FUNDS").map(|l| l.source.as_str()).collect();
+    // A city's suppliers are all companies of the graph (spending.rs); only the tied ones show
+    let tied: std::collections::HashSet<&str> = links.iter().flat_map(|l| [l.source.as_str(), l.target.as_str()]).collect();
     let shown: std::collections::HashSet<String> = nodes
         .iter()
         .filter(|n| match n.kind.as_str() {
             "vote_session" => options.all_votes || near_claims.contains(n.id.as_str()),
             "amendment" => options.all_votes || paying.contains(n.id.as_str()) || near_claims.contains(n.id.as_str()),
             "bill" => options.all_votes || authored.contains(n.id.as_str()) || near_claims.contains(n.id.as_str()),
-            "person" | "party" | "organization" | "candidacy" | "promise" | "statement" => true,
+            "organization" => tied.contains(n.id.as_str()) || n.key.starts_with("target:"),
+            "person" | "party" | "candidacy" | "promise" | "statement" => true,
             _ => near_claims.contains(n.id.as_str()),
         })
         .map(|n| n.id.clone())

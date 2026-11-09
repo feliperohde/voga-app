@@ -11,6 +11,15 @@ const ago = (days: number) => new Date(Date.now() - days * day).toISOString();
 
 export const INVESTIGATIONS: Investigation[] = [
   {
+    id: 'inv-cidade',
+    name: 'Serra Alta (SP)',
+    description: '',
+    kind: 'spending',
+    createdAt: ago(25),
+    documentCount: 0,
+    sourceCount: 0,
+  },
+  {
     id: 'inv-demo',
     name: 'Mandato de Marina Exemplo',
     description: 'Promessas da campanha de 2022 da deputada federal (fictícia) Marina Exemplo e o que ela fez no mandato.',
@@ -69,6 +78,7 @@ export const TARGETS: Target[] = [
     createdAt: ago(40),
   },
   { id: 'target-reforma', investigationId: 'inv-demo', kind: 'topic', name: 'reforma tributária', aliases: [], official: [], createdAt: ago(39) },
+  { id: 'target-serra', investigationId: 'inv-cidade', kind: 'organization', name: 'Serra Alta', aliases: [], official: [], createdAt: ago(25) },
   { id: 'target-helena', investigationId: 'inv-prefeita', kind: 'person', name: 'Helena Prado', aliases: [], official: [], createdAt: ago(30) },
   { id: 'target-ia', investigationId: 'inv-ia', kind: 'topic', name: 'inteligência artificial', aliases: ['IA generativa'], official: [], createdAt: ago(10) },
   { id: 'target-diabetes', investigationId: 'inv-interesse', kind: 'topic', name: 'tratamento diabetes tipo 1', aliases: ['insulina', 'transplante de ilhotas'], official: [], createdAt: ago(20) },
@@ -93,6 +103,9 @@ const source = (s: Partial<Source> & Pick<Source, 'id' | 'kind' | 'url'>): Sourc
 });
 
 export const SOURCES: Source[] = [
+  // A fictional city followed for its public money
+  source({ id: 'src-cidade-pncp', investigationId: 'inv-cidade', targetId: 'target-serra', kind: 'pncp_prefeitura', url: '3599901', title: 'Prefeitura de Serra Alta · PNCP · licitações e contratos', origin: 'target', everyMinutes: 60 }),
+  source({ id: 'src-cidade-siconfi', investigationId: 'inv-cidade', targetId: 'target-serra', kind: 'siconfi_rreo', url: '3599901', title: 'Serra Alta · SICONFI · orçamento por função', origin: 'target', everyMinutes: 1440 }),
   // Searches the AI suggested for promises nothing proves yet (fictional)
   source({
     id: 'src-sug-creches',

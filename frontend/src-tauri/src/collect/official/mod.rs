@@ -12,6 +12,7 @@ pub mod camara;
 pub mod estaduais;
 pub mod pncp;
 pub mod senado;
+pub mod siconfi;
 pub mod transferegov;
 pub mod transparencia;
 pub mod tse;
@@ -32,13 +33,13 @@ pub const HISTORY_START: &str = "2023-02-01";
 
 /// Document kinds that are records published by the institutions themselves: the primary
 /// source. News, web pages, videos and posts are secondary: what others report.
-pub const RECORD_KINDS: [&str; 11] = ["speech", "bill", "vote", "expense", "profile", "candidacy", "proposal", "amendment", "contract", "procurement", "gazette"];
+pub const RECORD_KINDS: [&str; 12] = ["speech", "bill", "vote", "expense", "profile", "candidacy", "proposal", "amendment", "contract", "procurement", "gazette", "budget"];
 
 pub fn is_record(kind: &str) -> bool {
     RECORD_KINDS.contains(&kind)
 }
 
-pub const KINDS: [&str; 7] = ["camara_deputado", "senado_senador", "tse_candidato", transparencia::KIND, alesp::KIND, pncp::KIND, estaduais::KIND];
+pub const KINDS: [&str; 8] = ["camara_deputado", "senado_senador", "tse_candidato", transparencia::KIND, alesp::KIND, pncp::KIND, estaduais::KIND, siconfi::KIND];
 
 /// A document an official source states (in Portuguese, without timed segments).
 pub struct Doc<'a> {
@@ -61,6 +62,8 @@ pub struct Ctx<'a> {
     /// The entity of the target's person (or organization).
     pub person: String,
     pub name: String,
+    /// person | organization | topic
+    pub target_kind: String,
     /// New documents saved in this run.
     pub saved: usize,
 }
@@ -75,7 +78,7 @@ impl<'a> Ctx<'a> {
             .context("The target of this source no longer exists")?;
         let entity_type = if kind == "person" { "person" } else { "organization" };
         let person = entity(pool, &source.investigation_id, entity_type, &format!("target:{target_id}"), &name, json!({}), None).await?;
-        Ok(Ctx { pool, app_data_dir, embedder, source, person, name, saved: 0 })
+        Ok(Ctx { pool, app_data_dir, embedder, source, person, name, target_kind: kind, saved: 0 })
     }
 
     pub fn investigation(&self) -> &str {
@@ -530,6 +533,7 @@ pub async fn run(pool: &SqlitePool, app_data_dir: &Path, embedder: &dyn Embeddin
         alesp::KIND => alesp::run(&mut ctx).await?,
         pncp::KIND => pncp::run(&mut ctx).await?,
         estaduais::KIND => estaduais::run(&mut ctx).await?,
+        siconfi::KIND => siconfi::run(&mut ctx).await?,
         other => anyhow::bail!("Unknown official source: {other}"),
     }
     Ok(ctx.saved)

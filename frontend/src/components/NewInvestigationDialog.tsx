@@ -12,7 +12,7 @@ export function NewInvestigationDialog({ open, kind, onOpenChange }: { open: boo
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t(kind === 'interest' ? 'interest.new' : 'investigation.new')}</DialogTitle>
+          <DialogTitle>{t(kind === 'interest' ? 'interest.new' : kind === 'spending' ? 'home.newCity' : 'investigation.new')}</DialogTitle>
           <DialogDescription>{t('investigation.newHelp')}</DialogDescription>
         </DialogHeader>
         {/* A new wizard each time it opens */}

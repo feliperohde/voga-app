@@ -109,8 +109,12 @@ frontend/src-tauri/src/
 │   │                 author code, PostgREST API). pncp.rs: a mayor's city hall (id = IBGE code, found by
 │   │                 tse::find for PREFEITO rows via the IBGE API): purchases + contracts of the city's
 │   │                 municipal executive bodies (CNPJs learned from purchases), one document per day,
-│   │                 two months per hourly run (429 → backoff); a contract becomes CONTRACTED/FUNDS only
-│   │                 when its supplier or amendment is already in the investigation. estaduais.rs: state
+│   │                 two months per hourly run (429 or connection reset → backoff); each purchase and contract is
+│   │                 also a `spending` record, saved page by page; every PJ supplier is a `cnpj:` entity, FUNDS when
+│   │                 the contract names a followed amendment; `terms()` reads a contract's termos (aditivos) from the
+│   │                 integration API. siconfi.rs (`siconfi_rreo`, id = IBGE code): RREO annex 2 of the Tesouro's
+│   │                 SICONFI, the 28 funções (Portaria 42/1999) by year, newest bimester (values add up from
+│   │                 January): planned = dotação atualizada, actual = liquidado (the annex has no pago). estaduais.rs: state
 │   │                 deputies' amendments from the states' transparency portals (SP emendas.zip, MG Segov CSV,
 │   │                 ES yearly CSVs found on the CKAN dataset page (its /api/ is robots-disallowed), BA ZIP), id
 │   │                 "UF:author" as the state writes it; each portal repeats rows its own way (see its header);
@@ -146,6 +150,15 @@ frontend/src-tauri/src/
 │                     (votes and bills first; procedural votes such as requerimentos and destaques are
 │                     never evidence) and keeps CONTRADICTS / FULFILLS the model marks same_subject as
 │                     `suggested` relations
+├── spending.rs       a city's public money as records (`spending` table: purchase | contract | budget, each planned vs
+│                     actual in value and due_at (first published) vs ends_at (now) in time; upsert keeps what the
+│                     termos set): link_suppliers draws CONTRACTED hall → supplier once a year with the year's sum,
+│                     for the TOP_SUPPLIERS of each year and those already followed (the Map shows a company only
+│                     when tied); commands find_spending (cities from SICONFI /tt/entes, cached), follow_spending
+│                     (a `spending` investigation + organization target + pncp_prefeitura and siconfi_rreo sources;
+│                     a city followed twice opens the first), spending_overview, list_spending, get_spending (reads
+│                     a contract's termos at most once a day: actual = valorGlobal + Σ acréscimos, ends_at = last
+│                     vigência). valorGlobal is the planned value (some bodies put one installment in valorInicial)
 ├── dashboard.rs      Home: dashboard() = each investigation's InvestigationStatus (sources/failing, documents, unread,
 │                     indexing, queued, schedule + next opening, contradictions/fulfilled per claim state
 │                     (analyze::claim_state, the Rust twin of claimsService.claimState), insights = suggestions to
@@ -207,7 +220,9 @@ frontend/src-tauri/src/
 frontend/src/
 ├── app/              pages (static export): / (Home: cards, Journal, scoreboard; no sidebar), /investigation (overview),
 │                     /journal (?id=, ?starred=1), /feed (News of what is open), /compare, /sources, /documents,
-│                     /document?id=, /claims, /live (?id=), /debate (?id=), /map, /ask, /settings
+│                     /document?id=, /claims, /live (?id=), /debate (?id=), /map, /ask, /settings, /spending (a city:
+│                     summary, contracts, tenders, budget), /record?id= (a purchase or contract: planned vs actual,
+│                     termos, its tender, the supplier's Receita record and sanctions)
 ├── contexts/         InvestigationContext: the open context (one investigation, several compared, or the Journal; null
 │                     on Home), kept per device; `scope` = the investigations open, `current` = the one when single
 ├── lib/nav.ts        the sidebar's pages per context (politics, interest, comparison, Journal)
@@ -218,13 +233,13 @@ frontend/src/
 └── mocks/            mock mode
 ```
 
-Investigations have a `kind`: `politics` (default) or `interest` (any subject: no gazette search, no official data, no claim analysis, no Promises/Map pages; a `topic` target is searched as loose words and its items need not mention it, relevance sorts them instead).
+Investigations have a `kind`: `politics` (default), `interest` (any subject: no gazette search, no official data, no claim analysis, no Promises/Map pages; a `topic` target is searched as loose words and its items need not mention it, relevance sorts them instead) or `spending` (a city's public money, made by follow_spending: no news, video or web searches, no claim analysis; opens at /spending, first on the phone).
 
 Data (SQLite): `investigations` → `targets` (who is followed; each gets `news_search` + `youtube_search` sources, and `web_search` while a web search service is set up) → `sources` (kind, schedule in `next_run_at`, `every_minutes` 0 = once) → `crawl_queue` (what feeds, searches and followed links listed; `via` feed|search|link, `depth`) → `documents` (Markdown text, video `segments`) → `rag_chunks` + `rag_chunks_fts`. Scheduling columns are compared as text: write them with `collect::schedule_time`.
 
 Documents carry `image_url` / `image_path` (thumbs.rs); documents collected before 0.3.0 have none (never re-fetched).
 
-Graph (from official data now, from the AI in phase 3): `entities` (unique `key` per investigation: `target:<id>` is the target's person, `party:PSB`, `camara:prop:<id>`, `cnpj:<digits>`…) and `relations` (MEMBER_OF, AUTHORED, VOTED {vote}, ABOUT, SPENT_WITH {amount}, CANDIDATE_IN, PARTNER_OF {role}, PAID_TO {amount} (amendment → recipient), HEADS (mayor → `prefeitura:<ibge>`), CONTRACTED {valor, objeto, orgao, pncp} (city hall → supplier), FUNDS (amendment → supplier), INVOLVED_IN (person → `scandal`, see scandals.rs); `status` confirmed/suggested/rejected). Never store CPF, voter id or e-mail from TSE data. Claims are entities of type promise/statement (attrs: quote, topic, stated_at, target_id, chunk_id, start_time) made by the target (MADE); the AI's CONTRADICTS/FULFILLS relations carry `rationale`, `confidence` and start `suggested`: only a person sets `confirmed` or `rejected`. Their props carry `actor`/`scope` (analyze/actor.rs: whose act the evidence is, from documents.source_id → sources.target_id: self / party (same MEMBER_OF) / ally (party in the claimant's candidacy `coalition`/`federation`) / other; `none` for news): only `self` (or none) findings decide a claim's state, and the judge is told whose act each record is. `live_eval_analysis` (live_tests.rs) is the quality check for prompt changes: a contradiction, a promise kept and an unrelated statement must come out right.
+Graph (from official data now, from the AI in phase 3): `entities` (unique `key` per investigation: `target:<id>` is the target's person, `party:PSB`, `camara:prop:<id>`, `cnpj:<digits>`…) and `relations` (MEMBER_OF, AUTHORED, VOTED {vote}, ABOUT, SPENT_WITH {amount}, CANDIDATE_IN, PARTNER_OF {role}, PAID_TO {amount} (amendment → recipient), HEADS (mayor → `prefeitura:<ibge>`), CONTRACTED {valor, contratos} (city hall → supplier, one per year, dated YYYY-01-01; spending.rs), FUNDS (amendment → supplier), INVOLVED_IN (person → `scandal`, see scandals.rs); `status` confirmed/suggested/rejected). Never store CPF, voter id or e-mail from TSE data. Claims are entities of type promise/statement (attrs: quote, topic, stated_at, target_id, chunk_id, start_time) made by the target (MADE); the AI's CONTRADICTS/FULFILLS relations carry `rationale`, `confidence` and start `suggested`: only a person sets `confirmed` or `rejected`. Their props carry `actor`/`scope` (analyze/actor.rs: whose act the evidence is, from documents.source_id → sources.target_id: self / party (same MEMBER_OF) / ally (party in the claimant's candidacy `coalition`/`federation`) / other; `none` for news): only `self` (or none) findings decide a claim's state, and the judge is told whose act each record is. `live_eval_analysis` (live_tests.rs) is the quality check for prompt changes: a contradiction, a promise kept and an unrelated statement must come out right.
 
 Live sessions: `live_sessions` (candidate, notes, status recording/done/interrupted, audio_path, document_id) → `live_segments` (start_time/end_time seconds, voice_id) + `live_voices` (number, target_id or label, resolved, recognized, centroid) + `live_checks` (quote, claim, verdict, rationale, evidence JSON, status suggested/confirmed/rejected); `targets.voiceprint` is the mean of the voices the user gave that person. A verdict needs a record cited (else `unverified`) and is a suggestion until a person confirms it; voices are biometric: nothing is embedded without consent, a voiceprint learns only from the user's answers, and withdrawing consent erases voiceprints and centroids. Claims are an `affirmation` or a `denial` (live_checks.kind); with `live_sessions.auto_check` off they stay `verdict = 'detected'` until `live_check_now` (check::check_now) checks them; a voice with `role = 'interviewer'` is never checked. Debates (/debate) are sessions outside every investigation (`investigation_id` NULL) whose people are `live_participants` (position, name, target in any investigation; `investigations::follow_person` reuses someone followed under that name or makes an investigation for them): `session::followed` is who a session follows either way, each claim is checked in the investigation of whoever said it, a debate needs voices, and its transcript becomes a `live` document in each participant's investigation (`voga://live/<id>`). The Debate view is derived in the frontend (`lib/debate.ts` `debateOf`: interviewer turns with "?" are the numbered questions, each person's turns after question N are their Answer N). `live_eval_factcheck` is the quality check for check.rs's prompts (a refuted claim, a confirmed one, an unrecorded statistic, a refuted denial); `live_transcribe_pt` and `live_voices` use macOS `say` voices.
 

@@ -1,11 +1,12 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { AudioLines, Globe, IdCard, Landmark, Mic, Newspaper, PlaySquare, Receipt, ScrollText, Vote, FileText, type LucideIcon, MessageCircle, HandCoins, BookOpen, FileSignature, Gavel } from 'lucide-react';
+import { AudioLines, Globe, IdCard, Landmark, Mic, Newspaper, PlaySquare, Receipt, ScrollText, Vote, FileText, type LucideIcon, MessageCircle, HandCoins, BookOpen, FileSignature, Gavel, PiggyBank } from 'lucide-react';
 import { formatDate, useI18n } from '@/i18n';
 import { RECORD_KINDS, type DocumentKind, type DocumentSummary } from '@/services/investigationService';
 
 export const KIND_ICONS: Record<DocumentKind, LucideIcon> = {
+  budget: PiggyBank,
   article: Newspaper,
   page: Globe,
   video: PlaySquare,

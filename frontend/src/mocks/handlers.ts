@@ -14,6 +14,7 @@ import type { CollectSchedule, DocumentSummary, Investigation, OfficialMatch, So
 import type { AiProvider, AiSettings, NewsImages } from '@/services/settingsService';
 import { CLAIMS, DemoDocument, DOCUMENTS, INVESTIGATIONS, OFFICIAL_MATCHES, SOURCES, TARGETS } from './data';
 import { LIVE_MODELS, liveHandlers } from './live';
+import { spendingHandlers } from './spending';
 
 type Handler = (args: Record<string, any>) => unknown;
 
@@ -480,6 +481,16 @@ function demoCompareSummary(ids: string[]): CompareSummary {
 const plain = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
 export const handlers: Record<string, Handler> = {
+  ...spendingHandlers({
+    // As the core does: a city already followed opens there
+    follow: place => {
+      const known = state.investigations.find(i => i.kind === 'spending' && state.sources.some(s => s.investigationId === i.id && s.kind === 'siconfi_rreo' && s.url === place.ibge));
+      if (known) return known.id;
+      const investigation = { id: id('inv'), name: `${place.name} (${place.uf})`, description: '', kind: 'spending' as const, createdAt: now(), documentCount: 0, sourceCount: 0 };
+      state.investigations.push(investigation);
+      return investigation.id;
+    },
+  }),
   ...liveHandlers(state.documents, {
     known: () =>
       state.targets

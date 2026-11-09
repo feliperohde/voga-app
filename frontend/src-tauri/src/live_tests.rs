@@ -609,6 +609,73 @@ async fn live_money() {
     assert!(procurement > 0);
 }
 
+/// Following a city's money: found in the Tesouro's list of entes, followed (once), its budget by
+/// função and a week of its city hall's purchases and contracts as records, the biggest
+/// suppliers tied to the hall, and a contract's termos read when it is opened.
+///
+///   cargo test --lib live_spending -- --ignored --nocapture
+#[tokio::test]
+#[ignore]
+async fn live_spending() {
+    let pool = bare_pool().await;
+    let dir = std::env::temp_dir().join("voga-live");
+    let places = crate::spending::find_cities(&pool, &dir, "Campinas").await.unwrap();
+    println!("{places:?}");
+    let place = places.iter().find(|p| p.uf == "SP").unwrap().clone();
+    assert_eq!(place.ibge, "3509502");
+    let inv = crate::spending::follow_city(&pool, &place).await.unwrap();
+    assert_eq!(crate::spending::follow_city(&pool, &place).await.unwrap(), inv, "a city is followed once");
+
+    let sources: Vec<SourceRow> = sqlx::query_as("SELECT id, investigation_id, target_id, kind, url, title, etag, last_modified, follow_links FROM sources WHERE investigation_id = ?")
+        .bind(&inv)
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(sources.len(), 2);
+    for source in &sources {
+        if source.kind == "pncp_prefeitura" {
+            // A week, not the whole term
+            let before = (chrono::Utc::now().date_naive() - chrono::Duration::days(9)).format("%Y-%m-%d").to_string();
+            sqlx::query("UPDATE sources SET cursor = ? WHERE id = ?").bind(serde_json::json!({"day": before}).to_string()).bind(&source.id).execute(&pool).await.unwrap();
+        }
+        let saved = crate::collect::official::run(&pool, &dir, &NoVectors, source).await.unwrap();
+        println!("{}: saved {saved} documents", source.kind);
+    }
+    let counts: Vec<(String, i64, f64, f64)> =
+        sqlx::query_as("SELECT kind, COUNT(*), COALESCE(SUM(planned), 0.0), COALESCE(SUM(actual), 0.0) FROM spending GROUP BY kind").fetch_all(&pool).await.unwrap();
+    println!("records: {counts:?}");
+    let count = |kind: &str| counts.iter().find(|c| c.0 == kind).map_or(0, |c| c.1);
+    assert!(count("budget") >= 10, "budget lines");
+    assert!(count("purchase") + count("contract") > 0, "purchases and contracts");
+
+    let overview = crate::spending::overview(&pool, &inv).await.unwrap();
+    for line in overview.budget.iter().take(5) {
+        println!("budget {} {}: planned {:?} settled {:?} {}", line.label, line.started_at.as_deref().unwrap_or(""), line.planned, line.actual, line.status.as_deref().unwrap_or(""));
+    }
+    for supplier in &overview.suppliers {
+        println!("supplier {} {}: {} in {} contracts", supplier.cnpj, supplier.name, supplier.total, supplier.contracts);
+    }
+    let (ties,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM relations WHERE label = 'CONTRACTED'").fetch_one(&pool).await.unwrap();
+    println!("CONTRACTED ties: {ties}");
+    assert!(count("contract") == 0 || ties > 0);
+
+    let contracts = crate::spending::list(&pool, &inv, "contract", None, None, 0, 3).await.unwrap();
+    for contract in &contracts {
+        let detail = crate::spending::detail(&pool, &contract.id).await.unwrap();
+        println!(
+            "contract {} · {} · planned {:?} actual {:?} · due {:?} ends {:?} · terms {} · purchase {}",
+            detail.record.reference,
+            detail.record.label.chars().take(60).collect::<String>(),
+            detail.record.planned,
+            detail.record.actual,
+            detail.record.due_at,
+            detail.record.ends_at,
+            detail.record.data.get("terms").map_or(0, |t| t.as_array().map_or(0, Vec::len)),
+            detail.purchase.is_some()
+        );
+    }
+}
+
 /// State deputies' amendments from four states' transparency portals: each deputy is found by
 /// name, linked, and their amendments collected, with who received them.
 ///

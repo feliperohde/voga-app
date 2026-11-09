@@ -2,31 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import {
-  BookOpen,
-  Building2,
-  HandCoins,
-  MessageCircle,
-  Globe,
-  Hash,
-  Landmark,
-  Link2,
-  Link2Off,
-  Newspaper,
-  Pause,
-  Pencil,
-  Play,
-  PlaySquare,
-  Plus,
-  Rss,
-  ScanSearch,
-  Search,
-  Trash2,
-  User,
-  Vote,
-  Youtube,
-  type LucideIcon,
-} from 'lucide-react';
+import { PiggyBank, BookOpen, Building2, HandCoins, MessageCircle, Globe, Hash, Landmark, Link2, Link2Off, Newspaper, Pause, Pencil, Play, PlaySquare, Plus, Rss, ScanSearch, Search, Trash2, User, Vote, Youtube, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -67,6 +43,7 @@ const OFFICIAL_KINDS: { kind: SourceKind; icon: LucideIcon; label: MessageKey; p
   { kind: 'alesp_deputado', icon: Landmark, label: 'sources.kind.alesp_deputado', placeholder: 'sources.placeholder.search' },
   { kind: 'pncp_prefeitura', icon: Building2, label: 'sources.kind.pncp_prefeitura', placeholder: 'sources.placeholder.search' },
   { kind: 'emendas_estaduais', icon: HandCoins, label: 'sources.kind.emendas_estaduais', placeholder: 'sources.placeholder.search' },
+  { kind: 'siconfi_rreo', icon: PiggyBank, label: 'sources.kind.siconfi_rreo', placeholder: 'sources.placeholder.search' },
 ];
 const KIND = Object.fromEntries([...SOURCE_KINDS, ...OFFICIAL_KINDS].map(k => [k.kind, k])) as Record<SourceKind, (typeof SOURCE_KINDS)[number]>;
 

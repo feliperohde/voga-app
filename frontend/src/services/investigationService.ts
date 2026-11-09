@@ -1,8 +1,9 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, UnlistenFn } from '@tauri-apps/api/event';
 
-/** politics: people, official data and claim analysis; interest: any other subject, only collected. */
-export type InvestigationKind = 'politics' | 'interest';
+/** politics: people, official data and claim analysis; interest: any other subject, only collected;
+ * spending: a city's public money (purchases, contracts, budget), from its official sources. */
+export type InvestigationKind = 'politics' | 'interest' | 'spending';
 
 export interface Investigation {
   id: string;
@@ -18,7 +19,7 @@ export type TargetKind = 'person' | 'organization' | 'topic';
 
 /** Someone in the official records (Câmara, Senado, ALESP, Transparência, TSE, a city hall, a state's amendments) who may be a target. */
 export interface OfficialMatch {
-  kind: 'camara_deputado' | 'senado_senador' | 'tse_candidato' | 'transparencia_emendas' | 'alesp_deputado' | 'pncp_prefeitura' | 'emendas_estaduais';
+  kind: 'camara_deputado' | 'senado_senador' | 'tse_candidato' | 'transparencia_emendas' | 'alesp_deputado' | 'pncp_prefeitura' | 'emendas_estaduais' | 'siconfi_rreo';
   /** The deputy id, the senator code, "year:UF:candidate id", the city's IBGE code, "UF:author"… */
   id: string;
   label: string;
@@ -63,7 +64,8 @@ export type SourceKind =
   | 'transparencia_emendas'
   | 'alesp_deputado'
   | 'pncp_prefeitura'
-  | 'emendas_estaduais';
+  | 'emendas_estaduais'
+  | 'siconfi_rreo';
 
 export interface Source {
   id: string;
@@ -90,12 +92,12 @@ export interface Source {
   queued: number;
 }
 
-export type DocumentKind = 'article' | 'page' | 'video' | 'post' | 'live' | 'speech' | 'bill' | 'vote' | 'expense' | 'amendment' | 'contract' | 'procurement' | 'gazette' | 'profile' | 'candidacy' | 'proposal';
+export type DocumentKind = 'article' | 'page' | 'video' | 'post' | 'live' | 'speech' | 'bill' | 'vote' | 'expense' | 'amendment' | 'contract' | 'procurement' | 'gazette' | 'profile' | 'candidacy' | 'proposal' | 'budget';
 
 /** Records published by the institutions themselves (the primary source); the rest is secondary. */
-export const RECORD_KINDS: DocumentKind[] = ['speech', 'bill', 'vote', 'expense', 'profile', 'candidacy', 'proposal', 'amendment', 'contract', 'procurement', 'gazette'];
+export const RECORD_KINDS: DocumentKind[] = ['speech', 'bill', 'vote', 'expense', 'profile', 'candidacy', 'proposal', 'amendment', 'contract', 'procurement', 'gazette', 'budget'];
 
-export const DOCUMENT_KINDS: DocumentKind[] = ['article', 'video', 'post', 'live', 'speech', 'vote', 'bill', 'amendment', 'expense', 'contract', 'procurement', 'gazette', 'proposal', 'candidacy', 'profile', 'page'];
+export const DOCUMENT_KINDS: DocumentKind[] = ['article', 'video', 'post', 'live', 'speech', 'vote', 'bill', 'amendment', 'expense', 'contract', 'procurement', 'budget', 'gazette', 'proposal', 'candidacy', 'profile', 'page'];
 
 export interface DocumentSummary {
   id: string;

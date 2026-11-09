@@ -4,9 +4,11 @@
 //! city's IBGE code; the hall is spread over many CNPJs (secretariats, subprefeituras, funds…),
 //! learned from the purchases published in the city by municipal executive bodies.
 //!
-//! The graph stays lean: a contract becomes a fact only when its supplier is already in the
-//! investigation (a deputy's supplier, an amendment's recipient, a partner) or the contract says
-//! which amendment paid it. Every other contract is in the documents, for search and Ask.
+//! Each purchase and contract is also a record (spending.rs): estimated vs awarded, value and
+//! end as published vs after the aditivos (its termos, read when the contract is opened). Every
+//! supplier with a CNPJ is a company of the graph; only the year's biggest and those already
+//! followed are tied to the hall (spending::link_suppliers), and a contract that says which
+//! followed amendment paid it ties the amendment to the supplier (FUNDS).
 
 use anyhow::Result;
 use chrono::{Datelike, Duration, NaiveDate, Utc};
@@ -18,6 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::{brl, Ctx, Doc, OfficialMatch};
 use crate::collect::{fetch, fold};
 use crate::graph::{entity, relate};
+use crate::spending::{self, Record};
 
 pub const KIND: &str = "pncp_prefeitura";
 const API: &str = "https://pncp.gov.br/api/consulta/v1";
@@ -47,8 +50,10 @@ struct Body {
 
 impl Body {
     /// The city's own executive (not the state's or the Union's bodies in town, nor the Câmara).
+    /// Many city halls publish with poder "N" (not informed), so only the Legislative and the
+    /// Judiciary are left out.
     fn municipal_executive(&self) -> bool {
-        self.esfera_id.as_deref() == Some("M") && self.poder_id.as_deref() == Some("E")
+        self.esfera_id.as_deref() == Some("M") && !matches!(self.poder_id.as_deref(), Some("L" | "J"))
     }
 }
 
@@ -63,6 +68,7 @@ struct Unit {
 struct Purchase {
     orgao_entidade: Body,
     unidade_orgao: Option<Unit>,
+    numero_controle_pncp: Option<String>,
     ano_compra: i64,
     sequencial_compra: i64,
     objeto_compra: Option<String>,
@@ -71,6 +77,8 @@ struct Purchase {
     modalidade_nome: Option<String>,
     situacao_compra_nome: Option<String>,
     data_publicacao_pncp: String,
+    data_abertura_proposta: Option<String>,
+    data_encerramento_proposta: Option<String>,
     processo: Option<String>,
 }
 
@@ -79,12 +87,15 @@ struct Purchase {
 struct Contract {
     orgao_entidade: Body,
     unidade_orgao: Option<Unit>,
+    numero_controle_pncp: Option<String>,
+    numero_controle_pncp_compra: Option<String>,
     ano_contrato: i64,
     sequencial_contrato: i64,
     tipo_pessoa: Option<String>,
     ni_fornecedor: Option<String>,
     nome_razao_social_fornecedor: Option<String>,
     objeto_contrato: Option<String>,
+    valor_inicial: Option<f64>,
     valor_global: Option<f64>,
     data_assinatura: Option<String>,
     data_vigencia_inicio: Option<String>,
@@ -110,6 +121,57 @@ impl Contract {
         };
         let digits: String = text.chars().filter(char::is_ascii_digit).collect();
         (digits.len() == 12).then_some(digits)
+    }
+
+    /// As a record. The value planned is `valorGlobal` (the whole contract: some bodies put one
+    /// installment in `valorInicial`); the aditivos add to it when read (spending::refresh_terms).
+    fn record(&self) -> Record {
+        let reference = self.numero_controle_pncp.clone().unwrap_or_else(|| format!("{}-2-{:06}/{}", self.orgao_entidade.cnpj, self.sequencial_contrato, self.ano_contrato));
+        let end = self.data_vigencia_fim.clone().filter(|d| !d.is_empty());
+        Record {
+            kind: "contract",
+            reference,
+            parent: self.numero_controle_pncp_compra.clone(),
+            body_cnpj: Some(self.orgao_entidade.cnpj.clone()),
+            body: Some(body_name(&self.orgao_entidade, &self.unidade_orgao)),
+            supplier_cnpj: self.cnpj(),
+            supplier: self.nome_razao_social_fornecedor.clone(),
+            label: opt(&self.objeto_contrato).to_string(),
+            planned: self.valor_global,
+            actual: self.valor_global,
+            published_at: self.data_publicacao_pncp.get(..10).map(str::to_string),
+            started_at: self.data_vigencia_inicio.clone(),
+            due_at: end.clone(),
+            ends_at: end,
+            url: format!("https://pncp.gov.br/app/contratos/{}/{}/{}", self.orgao_entidade.cnpj, self.ano_contrato, self.sequencial_contrato),
+            data: json!({"signed": self.data_assinatura, "initial": self.valor_inicial, "process": self.processo, "amendment": self.amendment()}),
+            ..Default::default()
+        }
+    }
+}
+
+impl Purchase {
+    /// As a record: estimated (planned) vs awarded (actual, once homologated), and the window for
+    /// proposals.
+    fn record(&self) -> Record {
+        let reference = self.numero_controle_pncp.clone().unwrap_or_else(|| format!("{}-1-{:06}/{}", self.orgao_entidade.cnpj, self.sequencial_compra, self.ano_compra));
+        Record {
+            kind: "purchase",
+            reference,
+            body_cnpj: Some(self.orgao_entidade.cnpj.clone()),
+            body: Some(body_name(&self.orgao_entidade, &self.unidade_orgao)),
+            label: opt(&self.objeto_compra).to_string(),
+            modality: self.modalidade_nome.clone(),
+            status: self.situacao_compra_nome.clone(),
+            planned: self.valor_total_estimado,
+            actual: self.valor_total_homologado.filter(|v| *v > 0.0),
+            published_at: self.data_publicacao_pncp.get(..10).map(str::to_string),
+            started_at: self.data_abertura_proposta.clone(),
+            due_at: self.data_encerramento_proposta.clone(),
+            url: format!("https://pncp.gov.br/app/editais/{}/{}/{}", self.orgao_entidade.cnpj, self.ano_compra, self.sequencial_compra),
+            data: json!({"process": self.processo}),
+            ..Default::default()
+        }
     }
 }
 
@@ -141,7 +203,8 @@ async fn page<T: serde::de::DeserializeOwned>(url: &str) -> Result<Page<T>> {
     let mut attempt = 0;
     let fetched = loop {
         match fetch::get_body(url).await {
-            Err(e) if attempt < 4 && e.to_string().contains("HTTP 429") => {
+            // It also drops the connection when asked too often
+            Err(e) if attempt < 4 && (e.to_string().contains("HTTP 429") || e.to_string().contains("reset by peer")) => {
                 attempt += 1;
                 log::info!("PNCP: too many requests, waiting {}s", 30 * attempt);
                 tokio::time::sleep(std::time::Duration::from_secs(30 * attempt)).await;
@@ -212,27 +275,17 @@ async fn find_entity(pool: &SqlitePool, investigation_id: &str, key: &str) -> Re
     Ok(sqlx::query_as::<_, (String,)>("SELECT id FROM entities WHERE investigation_id = ? AND key = ?").bind(investigation_id).bind(key).fetch_optional(pool).await?.map(|(id,)| id))
 }
 
-/// A contract as a fact, when the investigation already follows its supplier or its amendment.
-async fn link_contract(pool: &SqlitePool, investigation_id: &str, hall: &str, c: &Contract, document_id: &str) -> Result<()> {
+/// The supplier of a contract as a company of the graph (its sanctions are checked), and the
+/// amendment that paid it, when the investigation follows that amendment (FUNDS). The hall's ties
+/// are drawn per year (spending::link_suppliers).
+async fn link_contract(pool: &SqlitePool, investigation_id: &str, c: &Contract, document_id: &str) -> Result<()> {
     let Some(cnpj) = c.cnpj() else { return Ok(()) };
-    let key = format!("cnpj:{cnpj}");
-    let amendment = match c.amendment() {
-        Some(code) => find_entity(pool, investigation_id, &format!("emenda:{code}")).await?,
-        None => None,
-    };
-    let supplier = match (find_entity(pool, investigation_id, &key).await?, &amendment) {
-        (Some(id), _) => id,
-        (None, Some(_)) => entity(pool, investigation_id, "organization", &key, opt(&c.nome_razao_social_fornecedor), json!({"cnpj": cnpj}), None).await?,
-        (None, None) => return Ok(()),
-    };
-    let date = opt(&c.data_assinatura).to_string();
+    let supplier = entity(pool, investigation_id, "organization", &format!("cnpj:{cnpj}"), opt(&c.nome_razao_social_fornecedor), json!({"cnpj": cnpj}), None).await?;
+    let Some(code) = c.amendment() else { return Ok(()) };
+    let Some(amendment) = find_entity(pool, investigation_id, &format!("emenda:{code}")).await? else { return Ok(()) };
     let objeto: String = opt(&c.objeto_contrato).chars().take(200).collect();
     let props = json!({"valor": c.valor_global, "objeto": objeto, "orgao": c.orgao_entidade.razao_social, "pncp": format!("{}/{}/{}", c.orgao_entidade.cnpj, c.ano_contrato, c.sequencial_contrato)});
-    relate(pool, investigation_id, hall, &supplier, "CONTRACTED", &date, props.clone(), Some(document_id)).await?;
-    if let Some(amendment) = amendment {
-        relate(pool, investigation_id, &amendment, &supplier, "FUNDS", &date, props, Some(document_id)).await?;
-    }
-    Ok(())
+    relate(pool, investigation_id, &amendment, &supplier, "FUNDS", opt(&c.data_assinatura), props, Some(document_id)).await
 }
 
 fn by_day<T>(items: Vec<T>, day: impl Fn(&T) -> String) -> BTreeMap<String, Vec<T>> {
@@ -254,8 +307,11 @@ pub async fn run(ctx: &mut Ctx<'_>) -> Result<()> {
     let ibge = ctx.source.url.clone();
     let hall_name = ctx.source.title.as_deref().and_then(|t| t.split(" · ").next()).unwrap_or("Prefeitura").to_string();
     let hall = ctx.entity("organization", &format!("prefeitura:{ibge}"), &hall_name, json!({"ibge": ibge}), None).await?;
-    let person = ctx.person.clone();
-    ctx.relate(&person, &hall, "HEADS", TERM_START, json!({}), None).await?;
+    // The mayor heads it; a city followed for its money is no one
+    if ctx.target_kind == "person" {
+        let person = ctx.person.clone();
+        ctx.relate(&person, &hall, "HEADS", TERM_START, json!({}), None).await?;
+    }
     let start = NaiveDate::parse_from_str(TERM_START, "%Y-%m-%d")?;
     for _ in 0..MONTHS_PER_RUN {
         let last_done = ctx.cursor("day").await?.and_then(|d| NaiveDate::parse_from_str(&d, "%Y-%m-%d").ok()).unwrap_or(start - Duration::days(1));
@@ -270,12 +326,16 @@ async fn collect_window(ctx: &mut Ctx<'_>, ibge: &str, hall_name: &str, hall: &s
     let (a, b) = (from.format("%Y%m%d"), to.format("%Y%m%d"));
 
     let mut bodies: BTreeSet<String> = ctx.cursor("bodies").await?.and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default();
+    // The records are saved as they come (a big city's month takes a while); the day's documents
+    // and the cursor at the end
+    let (investigation, source) = (ctx.investigation().to_string(), ctx.source.id.clone());
     let mut purchases: Vec<Purchase> = Vec::new();
     for modality in MODALITIES {
         let url = format!("{API}/contratacoes/publicacao?dataInicial={a}&dataFinal={b}&codigoModalidadeContratacao={modality}&codigoMunicipioIbge={ibge}");
         for p in all::<Purchase>(&url, 50).await? {
             if p.orgao_entidade.municipal_executive() {
                 bodies.insert(p.orgao_entidade.cnpj.clone());
+                spending::upsert(ctx.pool, &investigation, Some(&source), &p.record()).await?;
                 purchases.push(p);
             }
         }
@@ -283,7 +343,11 @@ async fn collect_window(ctx: &mut Ctx<'_>, ibge: &str, hall_name: &str, hall: &s
     // ponytail: a body that signs contracts without ever publishing a purchase here is missed until it does
     let mut contracts: Vec<Contract> = Vec::new();
     for cnpj in &bodies {
-        contracts.extend(all::<Contract>(&format!("{API}/contratos?dataInicial={a}&dataFinal={b}&cnpjOrgao={cnpj}"), 500).await?);
+        let found = all::<Contract>(&format!("{API}/contratos?dataInicial={a}&dataFinal={b}&cnpjOrgao={cnpj}"), 500).await?;
+        for c in &found {
+            spending::upsert(ctx.pool, &investigation, Some(&source), &c.record()).await?;
+        }
+        contracts.extend(found);
     }
 
     let day = |iso: &String| iso.get(..10).unwrap_or("").to_string();
@@ -294,6 +358,7 @@ async fn collect_window(ctx: &mut Ctx<'_>, ibge: &str, hall_name: &str, hall: &s
         let url = format!("https://pncp.gov.br/app/editais#prefeitura-{ibge}-{day}");
         ctx.document(Doc { url: &url, kind: "procurement", title: &title, author: None, site: Some(SITE), published_at: Some(&day), text: &text, note: None }).await?;
     }
+    let mut last_doc = None;
     for (day, list) in by_day(contracts, |c| day(&c.data_publicacao_pncp)) {
         let total: f64 = list.iter().map(|c| c.valor_global.unwrap_or(0.0)).sum();
         let title = format!("Contratos publicados pela {hall_name} em {}: {} ({})", br_date(&day), list.len(), brl(total));
@@ -301,13 +366,67 @@ async fn collect_window(ctx: &mut Ctx<'_>, ibge: &str, hall_name: &str, hall: &s
         let url = format!("https://pncp.gov.br/app/contratos#prefeitura-{ibge}-{day}");
         let doc = ctx.document(Doc { url: &url, kind: "contract", title: &title, author: None, site: Some(SITE), published_at: Some(&day), text: &text, note: None }).await?;
         for c in &list {
-            link_contract(ctx.pool, ctx.investigation(), hall, c, &doc).await?;
+            link_contract(ctx.pool, ctx.investigation(), c, &doc).await?;
         }
+        last_doc = Some(doc);
+    }
+    if let Some(doc) = last_doc {
+        spending::link_suppliers(ctx.pool, &investigation, &source, hall, &doc).await?;
     }
 
     ctx.set_cursor("bodies", &serde_json::to_string(&bodies)?).await?;
     ctx.set_cursor("day", &to.format("%Y-%m-%d").to_string()).await
 
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Term {
+    tipo_termo_contrato_nome: Option<String>,
+    numero_termo_contrato: Option<String>,
+    data_assinatura: Option<String>,
+    valor_acrescido: Option<f64>,
+    prazo_aditado_dias: Option<i64>,
+    data_vigencia_fim: Option<String>,
+    objeto_termo_contrato: Option<String>,
+    qualificacao_acrescimo_supressao: Option<bool>,
+    qualificacao_vigencia: Option<bool>,
+    qualificacao_reajuste: Option<bool>,
+}
+
+/// The parts of a contract's PNCP number ("CNPJ-2-SEQUENCIAL/ANO"): the body, the year and the
+/// sequence, as the integration API addresses it.
+fn contract_path(reference: &str) -> Option<(String, String, u64)> {
+    let (head, year) = reference.rsplit_once('/')?;
+    let mut parts = head.split('-');
+    let cnpj = parts.next()?.to_string();
+    let sequence = parts.nth(1)?.parse().ok()?;
+    Some((cnpj, year.to_string(), sequence))
+}
+
+/// A contract's termos (aditivos, apostilamentos…): what each added to the value, the days it
+/// added and the new end.
+pub async fn terms(reference: &str) -> Result<Vec<Value>> {
+    let (cnpj, year, sequence) = contract_path(reference).ok_or_else(|| anyhow::anyhow!("Not a PNCP contract number: {reference}"))?;
+    let fetched = fetch::get_body(&format!("https://pncp.gov.br/api/pncp/v1/orgaos/{cnpj}/contratos/{year}/{sequence}/termos")).await?;
+    // 204: none
+    if fetched.body.iter().all(u8::is_ascii_whitespace) {
+        return Ok(Vec::new());
+    }
+    let found: Vec<Term> = serde_json::from_slice(&fetched.body)?;
+    let mut terms: Vec<Value> = found
+        .into_iter()
+        .map(|t| {
+            json!({
+                "kind": t.tipo_termo_contrato_nome, "number": t.numero_termo_contrato, "signed": t.data_assinatura,
+                "added": t.valor_acrescido.unwrap_or(0.0), "days": t.prazo_aditado_dias, "ends": t.data_vigencia_fim,
+                "what": t.objeto_termo_contrato, "value": t.qualificacao_acrescimo_supressao, "term": t.qualificacao_vigencia,
+                "adjustment": t.qualificacao_reajuste,
+            })
+        })
+        .collect();
+    terms.sort_by(|a, b| a["signed"].as_str().cmp(&b["signed"].as_str()));
+    Ok(terms)
 }
 
 #[derive(Debug, Deserialize)]
@@ -355,13 +474,11 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn contracts_become_facts_only_for_suppliers_or_amendments_already_followed() {
+    async fn company_suppliers_join_the_graph_and_followed_amendments_fund_them() {
         let options = sqlx::sqlite::SqliteConnectOptions::new().in_memory(true).foreign_keys(true);
         let pool = sqlx::sqlite::SqlitePoolOptions::new().max_connections(1).connect_with(options).await.unwrap();
         sqlx::migrate!("./migrations").run(&pool).await.unwrap();
         sqlx::query("INSERT INTO investigations (id, name, created_at) VALUES ('inv', 'T', '2026')").execute(&pool).await.unwrap();
-        let hall = entity(&pool, "inv", "organization", "prefeitura:3550308", "Prefeitura de São Paulo", json!({}), None).await.unwrap();
-        let followed = entity(&pool, "inv", "organization", "cnpj:11222333000181", "Gráfica", json!({"cnpj": "11222333000181"}), None).await.unwrap();
         let amendment = entity(&pool, "inv", "amendment", "emenda:202641320008", "Emenda", json!({}), None).await.unwrap();
         let doc = crate::collect::save_document(
             &pool,
@@ -375,23 +492,40 @@ mod tests {
             async move { sqlx::query_as::<_, (i64,)>(sql).fetch_one(&pool).await.unwrap().0 }
         };
 
-        // Unknown supplier, no amendment: only in the document
-        link_contract(&pool, "inv", &hall, &contract("99888777000166", "PJ", Value::Null), &doc).await.unwrap();
-        assert_eq!(count("SELECT COUNT(*) FROM entities WHERE key = 'cnpj:99888777000166'").await, 0);
-        // A person: never a node
-        link_contract(&pool, "inv", &hall, &contract("12345678901", "PF", Value::Null), &doc).await.unwrap();
+        // A company: in the graph (its sanctions are checked), tied to nothing yet
+        link_contract(&pool, "inv", &contract("99888777000166", "PJ", Value::Null), &doc).await.unwrap();
+        assert_eq!(count("SELECT COUNT(*) FROM entities WHERE key = 'cnpj:99888777000166'").await, 1);
         assert_eq!(count("SELECT COUNT(*) FROM relations").await, 0);
-        // A supplier already followed
-        link_contract(&pool, "inv", &hall, &contract("11.222.333/0001-81", "PJ", Value::Null), &doc).await.unwrap();
-        let (to,): (String,) = sqlx::query_as("SELECT to_id FROM relations WHERE label = 'CONTRACTED'").fetch_one(&pool).await.unwrap();
-        assert_eq!(to, followed);
-        // A new supplier paid by a followed amendment
-        link_contract(&pool, "inv", &hall, &contract("55666777000188", "PJ", json!("2026.4132.0008")), &doc).await.unwrap();
+        // A person: never a node
+        link_contract(&pool, "inv", &contract("12345678901", "PF", Value::Null), &doc).await.unwrap();
+        assert_eq!(count("SELECT COUNT(*) FROM entities WHERE key LIKE '%12345678901%'").await, 0);
+        // Paid by a followed amendment
+        link_contract(&pool, "inv", &contract("55666777000188", "PJ", json!("2026.4132.0008")), &doc).await.unwrap();
         let (from,): (String,) = sqlx::query_as("SELECT from_id FROM relations WHERE label = 'FUNDS'").fetch_one(&pool).await.unwrap();
         assert_eq!(from, amendment);
-        assert_eq!(count("SELECT COUNT(*) FROM entities WHERE key = 'cnpj:55666777000188'").await, 1);
 
         let line = contract_line(&contract("12345678901", "PF", Value::Null));
         assert!(line.contains("pessoa física") && !line.contains("12345678901"), "CPF must not be written");
+        assert_eq!(contract("12345678901", "PF", Value::Null).record().supplier_cnpj, None, "CPF must not be kept");
+    }
+
+    #[test]
+    fn a_city_hall_is_any_municipal_body_but_the_camara() {
+        let body = |esfera: &str, poder: &str| Body { cnpj: "1".into(), razao_social: "X".into(), poder_id: Some(poder.into()), esfera_id: Some(esfera.into()) };
+        assert!(body("M", "E").municipal_executive());
+        // Jales, Paverama: "N"
+        assert!(body("M", "N").municipal_executive());
+        assert!(!body("M", "L").municipal_executive());
+        assert!(!body("E", "E").municipal_executive());
+    }
+
+    #[test]
+    fn a_contract_is_a_record_of_its_whole_value_and_end() {
+        let record = contract("11222333000181", "PJ", json!("2026.4132.0008")).record();
+        assert_eq!(record.reference, "13864377000130-2-000009/2026");
+        assert_eq!((record.planned, record.due_at.as_deref()), (Some(1000.5), Some("2026-12-31")));
+        assert_eq!(record.data["amendment"], "202641320008");
+        assert_eq!(contract_path("00394502000144-2-000130/2025"), Some(("00394502000144".into(), "2025".into(), 130)));
+        assert_eq!(contract_path("nada"), None);
     }
 }
