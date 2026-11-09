@@ -1,0 +1,21 @@
+{
+  "app": {
+    "security": {
+      "capabilities": [
+        {
+          "identifier": "main",
+          "description": "Main window",
+          "windows": ["main"],
+          "permissions": ["core:default", "core:window:allow-set-theme", "opener:default", "store:default"]
+        }
+      ]
+    }
+  },
+  "bundle": {
+    "createUpdaterArtifacts": false,
+    "externalBin": null
+  },
+  "plugins": {
+    "updater": null
+  }
+}

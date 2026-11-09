@@ -1,6 +1,6 @@
 {
     "name": "voga",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "private": true,
     "scripts": {
         "dev": "next dev -p 3128",
@@ -12,6 +12,9 @@
         "tauri:dev:mock": "node scripts/mock.js node scripts/tauri-auto.js dev",
         "tauri:build": "node scripts/tauri-auto.js build",
         "tauri:build:mock": "node scripts/tauri-auto.js build --mock",
+        "android:dev": "node scripts/tauri-auto.js android dev",
+        "android:dev:mock": "node scripts/mock.js node scripts/tauri-auto.js android dev",
+        "android:build": "node scripts/tauri-auto.js android build",
         "lint": "next lint",
         "typecheck": "tsc --noEmit"
     },

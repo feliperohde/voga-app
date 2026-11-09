@@ -2,7 +2,7 @@
 
 import React, { useEffect } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { SIDEBAR_WIDTH, useSidebarShown } from '@/components/Sidebar';
+import { MOBILE_BAR_HEIGHT, SIDEBAR_WIDTH, useSidebarShown } from '@/components/Sidebar';
 
 /** Height of the band that drags the window, as tall as the TitleBar (h-11). */
 const TITLE_BAR_HEIGHT = 44;
@@ -33,8 +33,12 @@ export function MainContent({ children }: { children: React.ReactNode }) {
   return (
     // The page fills the window and is opaque, even where the window lets the
     // material through (macOS); only the sidebar shows it
-    <main className="min-w-0 flex-1 overflow-hidden" style={{ marginLeft: sidebar ? SIDEBAR_WIDTH : 0 }}>
-      <div className="h-screen w-full min-w-0 max-w-full overflow-y-auto overflow-x-hidden bg-background">{children}</div>
+    // On a narrow screen the sidebar is a drawer under a top bar (Sidebar)
+    <main
+      className="min-w-0 flex-1 overflow-hidden pt-[var(--bar)] md:ml-[var(--side)] md:pt-0"
+      style={{ '--side': `${sidebar ? SIDEBAR_WIDTH : 0}px`, '--bar': `${sidebar ? MOBILE_BAR_HEIGHT : 0}px` } as React.CSSProperties}
+    >
+      <div className="h-[calc(100vh-var(--bar))] w-full min-w-0 max-w-full overflow-y-auto overflow-x-hidden bg-background md:h-screen">{children}</div>
     </main>
   );
 }

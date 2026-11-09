@@ -34,6 +34,10 @@ SOFTWARE.
 
 Live sessions transcribe with whisper.cpp (https://github.com/ggml-org/whisper.cpp, MIT License, Copyright (c) 2023-2024 The ggml authors) through the whisper-rs crate (https://codeberg.org/tazz4843/whisper-rs, Unlicense), detect speech with the Silero VAD model (https://github.com/snakers4/silero-vad, MIT License) through silero-rs (https://github.com/emotechlab/silero-rs, MIT or Apache-2.0), and compute voice embeddings with pyannote-rs (https://github.com/thewh1teagle/pyannote-rs, MIT License), all on ONNX Runtime (https://github.com/microsoft/onnxruntime, MIT License, Copyright (c) Microsoft Corporation) through the ort crate (https://github.com/pykeio/ort, MIT or Apache-2.0). Sound is captured with cpal (https://github.com/RustAudio/cpal, Apache-2.0) and, on macOS, cidre (https://github.com/yury/cidre, MIT License), and resampled with rubato (https://github.com/HEnquist/rubato, MIT License). The MIT terms are the same as above.
 
+## Android
+
+The Android app includes the AndroidX libraries (https://developer.android.com/jetpack/androidx: webkit, appcompat, activity, lifecycle) and Material Components for Android (https://github.com/material-components/material-components-android), both Apache License 2.0, Copyright The Android Open Source Project, and logs through android_logger (https://github.com/rust-mobile/android_logger-rs, MIT or Apache-2.0).
+
 ## Models downloaded on demand
 
 Voga does not ship these models: it downloads them when the user asks, and each keeps its own license.

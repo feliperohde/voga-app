@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { SelectField } from '@/components/ui/select';
 import { ThinkingOrb } from '@/components/ThinkingOrb';
 import { useI18n } from '@/i18n';
+import { IS_ANDROID } from '@/lib/utils';
 import { BuiltinModels } from '@/components/BuiltinModels';
 import { ProviderConnect } from '@/components/ProviderConnect';
 import { LiveSettings } from '@/components/live/LiveSettings';
@@ -157,7 +158,7 @@ export function AiSettings() {
 
   return (
     <div className="space-y-6">
-      <Card title={t('connect.title')} help={t('connect.help')}>
+      <Card title={t('connect.title')} help={t(IS_ANDROID ? 'connect.helpPhone' : 'connect.help')}>
         <ProviderConnect
           onConnected={() => {
             reload();
@@ -166,6 +167,9 @@ export function AiSettings() {
         />
       </Card>
 
+      {/* The phone has only the provider the person connects */}
+      {!IS_ANDROID && (
+      <>
       <Card title={t('settings.ai.model')} help={t('settings.ai.modelHelp')}>
         <Field id="provider" label={t('settings.ai.provider')}>
           <SelectField
@@ -296,6 +300,8 @@ export function AiSettings() {
       <Card title={t('live.settings.title')} help={t('live.settings.help')}>
         <LiveSettings key={connected} />
       </Card>
+      </>
+      )}
     </div>
   );
 }

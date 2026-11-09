@@ -3,6 +3,7 @@
  * Runs the Tauri CLI with this build's options.
  *
  *   node scripts/tauri-auto.js dev|build [options] [tauri arguments]
+ *   node scripts/tauri-auto.js android dev|build [--mock] [tauri arguments]
  *   node scripts/tauri-auto.js name [options]     # prints the app name for these options
  *
  * Build options, as flags so package.json scripts work on every platform:
@@ -19,6 +20,10 @@
  * Release builds sign their updater artifacts with ~/.voga/updater.key (and its .password file)
  * unless TAURI_SIGNING_PRIVATE_KEY is already set.
  *
+ * android: the phone build (src-tauri/tauri.android.conf.json; NEXT_PUBLIC_PLATFORM=android for the
+ * frontend). No sidecar (no built-in models on the phone) and no updater (the Play Store updates it).
+ * android build makes an AAB unless --apk or --aab is given.
+ *
  * The demo gets its own app name, and so its own file: Voga, Voga-demo.
  */
 
@@ -27,17 +32,19 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const command = process.argv[2];
-if (!command || !['dev', 'build', 'name'].includes(command)) {
-  console.error('Usage: node tauri-auto.js dev|build|name [--mock] [--fresh] [--llama=cuda|vulkan|cpu]');
+const android = process.argv[2] === 'android';
+const command = process.argv[android ? 3 : 2];
+if (!command || !['dev', 'build', 'name'].includes(command) || (android && command === 'name')) {
+  console.error('Usage: node tauri-auto.js [android] dev|build|name [--mock] [--fresh] [--llama=cuda|vulkan|cpu]');
   process.exit(1);
 }
 
 const env = { ...process.env };
+if (android) env.NEXT_PUBLIC_PLATFORM = 'android';
 const OPTIONS = { '--llama=': 'VOGA_LLAMA_FEATURE' };
 let mock = false;
 const tauriArgs = [];
-for (const arg of process.argv.slice(3)) {
+for (const arg of process.argv.slice(android ? 4 : 3)) {
   const option = Object.keys(OPTIONS).find(prefix => arg.startsWith(prefix));
   if (arg === '--mock') {
     mock = true;
@@ -84,9 +91,9 @@ function buildSidecar() {
   fs.copyFileSync(path.join(targetDir, 'release', `llama-helper${exe}`), path.join(binaries, `llama-helper-${triple}${exe}`));
 }
 
-buildSidecar();
+if (!android) buildSidecar();
 
-if (command === 'build' && !env.TAURI_SIGNING_PRIVATE_KEY) {
+if (command === 'build' && !android && !env.TAURI_SIGNING_PRIVATE_KEY) {
   const key = path.join(os.homedir(), '.voga', 'updater.key');
   if (fs.existsSync(key)) {
     env.TAURI_SIGNING_PRIVATE_KEY = fs.readFileSync(key, 'utf8');
@@ -103,18 +110,19 @@ if (['cuda', 'vulkan'].includes(env.VOGA_LLAMA_FEATURE)) tauriArgs.push('--featu
 
 // Configurations merge in order: the demo's, then this build's name
 if (mock) tauriArgs.push('--config', 'src-tauri/tauri.mock.conf.json');
-if (command === 'build') {
+if (android && command === 'build' && !tauriArgs.includes('--apk') && !tauriArgs.includes('--aab')) tauriArgs.push('--aab');
+if (command === 'build' && !android) {
   const name = buildName();
   tauriArgs.push('--config', JSON.stringify({ productName: name }));
   console.log(`📦 App: ${name}`);
 }
 
 // Run the tauri CLI with node directly, without a shell, so the JSON argument arrives intact everywhere
-const args = [path.join(__dirname, '..', 'node_modules', '@tauri-apps', 'cli', 'tauri.js'), command, ...tauriArgs];
+const args = [path.join(__dirname, '..', 'node_modules', '@tauri-apps', 'cli', 'tauri.js'), ...(android ? ['android'] : []), command, ...tauriArgs];
 const result = spawnSync(process.execPath, args, { stdio: 'inherit', env });
 
 // Tauri empties bundle/dmg on every build: keep each DMG in bundle/dmg-all, so builds run in a row all stay
-if (command === 'build' && result.status === 0) {
+if (command === 'build' && !android && result.status === 0) {
   const targetDir = env.CARGO_TARGET_DIR || path.join(__dirname, '..', '..', 'target');
   const bundle = path.join(targetDir, tauriArgs.includes('--debug') ? 'debug' : 'release', 'bundle');
   const dmgs = fs.existsSync(path.join(bundle, 'dmg')) ? fs.readdirSync(path.join(bundle, 'dmg')).filter(f => f.endsWith('.dmg')) : [];

@@ -10,6 +10,7 @@ import { SelectField } from '@/components/ui/select';
 import { ThinkingOrb } from '@/components/ThinkingOrb';
 import { useI18n } from '@/i18n';
 import { openExternal } from '@/lib/openExternal';
+import { IS_ANDROID } from '@/lib/utils';
 import { CONNECTABLE, modelsFor, pickModels } from '@/lib/providers';
 import { liveService } from '@/services/liveService';
 import { AiProvider, EmbeddingProvider, settingsService } from '@/services/settingsService';
@@ -17,6 +18,8 @@ import { AiProvider, EmbeddingProvider, settingsService } from '@/services/setti
 const BUILTIN_EMBEDDING = 'bge-m3-q8';
 /** "Neste computador", in the selects of what a provider does. */
 const HERE = '';
+/** Claude Code is a program on the computer: not on the phone. */
+const PROVIDERS = CONNECTABLE.filter(c => !IS_ANDROID || c.provider !== 'claude-code');
 
 /** One AI for everything: the provider and its key once, and Voga uses it for answers and
  * analysis, and for search and live transcription where it offers them (the built-in models for
@@ -65,13 +68,15 @@ export function ProviderConnect({ onConnected }: { onConnected?: () => void }) {
         embeddingProvider: searchHere ? (settings.embeddingProvider === 'ollama' ? 'ollama' : 'builtin') : (provider as EmbeddingProvider),
         embeddingModel: searchHere ? (settings.embeddingProvider === 'ollama' ? settings.embeddingModel : BUILTIN_EMBEDDING) : chosen.embeddings,
       });
-      const live = await liveService.status();
-      await liveService.saveSettings({
-        voiceConsent: live.voiceConsent,
-        transcriptionModel: live.transcriptionModel,
-        transcriptionProvider: chosen.transcription ? provider : 'builtin',
-        transcriptionRemoteModel: chosen.transcription,
-      });
+      if (!IS_ANDROID) {
+        const live = await liveService.status();
+        await liveService.saveSettings({
+          voiceConsent: live.voiceConsent,
+          transcriptionModel: live.transcriptionModel,
+          transcriptionProvider: chosen.transcription ? provider : 'builtin',
+          transcriptionRemoteModel: chosen.transcription,
+        });
+      }
       setKey('');
       const answer = await settingsService.test();
       toast.success(t('connect.done', { name: connectable.label }), { description: answer.slice(0, 120) });
@@ -84,9 +89,11 @@ export function ProviderConnect({ onConnected }: { onConnected?: () => void }) {
     }
   };
 
+  // Without the provider's search, the phone finds by keywords (no built-in model there)
+  const here = t(IS_ANDROID ? 'connect.keywords' : 'connect.here');
   const options = (use: 'chat' | 'embeddings' | 'transcription', allowHere: boolean) => {
     const listed = modelsFor(ids ?? [], use).map(id => ({ value: id, label: id }));
-    return allowHere ? [{ value: HERE, label: t('connect.here') }, ...listed] : listed;
+    return allowHere ? [{ value: HERE, label: here }, ...listed] : listed;
   };
 
   return (
@@ -98,7 +105,7 @@ export function ProviderConnect({ onConnected }: { onConnected?: () => void }) {
             id="connect-provider"
             value={provider}
             onValueChange={value => choose(value as AiProvider)}
-            options={CONNECTABLE.map(c => ({ value: c.provider, label: c.provider === 'custom-openai' ? t('connect.custom') : c.label }))}
+            options={PROVIDERS.map(c => ({ value: c.provider, label: c.provider === 'custom-openai' ? t('connect.custom') : c.label }))}
           />
         </div>
         {connectable.endpoint && (
@@ -143,17 +150,19 @@ export function ProviderConnect({ onConnected }: { onConnected?: () => void }) {
               {connectable.embeddings ? (
                 <SelectField value={chosen.embeddings} onValueChange={embeddings => setChosen({ ...chosen, embeddings })} options={options('embeddings', true)} />
               ) : (
-                <p className="text-sm text-gray-600">{t('connect.here')}</p>
+                <p className="text-sm text-gray-600">{here}</p>
               )}
             </div>
-            <div className="space-y-1.5">
-              <Label>{t('connect.transcription')}</Label>
-              {connectable.transcription ? (
-                <SelectField value={chosen.transcription} onValueChange={transcription => setChosen({ ...chosen, transcription })} options={options('transcription', true)} />
-              ) : (
-                <p className="text-sm text-gray-600">{t('connect.here')}</p>
-              )}
-            </div>
+            {!IS_ANDROID && (
+              <div className="space-y-1.5">
+                <Label>{t('connect.transcription')}</Label>
+                {connectable.transcription ? (
+                  <SelectField value={chosen.transcription} onValueChange={transcription => setChosen({ ...chosen, transcription })} options={options('transcription', true)} />
+                ) : (
+                  <p className="text-sm text-gray-600">{t('connect.here')}</p>
+                )}
+              </div>
+            )}
           </div>
           <p className="text-xs text-amber-800">{t('connect.privacy', { name: connectable.label })}</p>
           <div className="flex justify-end gap-2">

@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { UpdateDialog } from '@/components/UpdateDialog';
 import { useI18n } from '@/i18n';
 import { updateService } from '@/services/updateService';
+import { IS_ANDROID } from '@/lib/utils';
 
 const FIRST_LOOK_MS = 5_000;
 const EVERY_MS = 24 * 60 * 60 * 1000;
@@ -53,6 +54,8 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    // The Play Store updates the phone
+    if (IS_ANDROID) return;
     const first = setTimeout(() => look(false), FIRST_LOOK_MS);
     const daily = setInterval(() => look(false), EVERY_MS);
     // tray.rs: Procurar atualizações

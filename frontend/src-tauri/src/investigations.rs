@@ -308,7 +308,9 @@ async fn save(pool: &SqlitePool, target: TargetInput) -> CommandResult<String> {
                 .execute(pool)
                 .await
                 .map_err(err)?;
-            for (kind, every_minutes) in TARGET_SEARCHES.into_iter().filter(|(kind, _)| !(interest && *kind == "gazette_search")) {
+            // The phone has no yt-dlp (collect/youtube.rs)
+            let searches = TARGET_SEARCHES.into_iter().filter(|(kind, _)| !(interest && *kind == "gazette_search") && !(cfg!(mobile) && *kind == "youtube_search"));
+            for (kind, every_minutes) in searches {
                 insert_source(pool, &target.investigation_id, Some(&id), kind, &query, Some(&name), every_minutes, "target").await.map_err(err)?;
             }
             if crate::discover::websearch::configured(pool).await {

@@ -2,6 +2,14 @@
 
 As versões mais recentes ficam no topo. Cada entrada descreve, para quem usa o Voga, o que mudou naquela versão.
 
+## [0.5.0] - 2026-11-09
+
+### Novidades
+- **Voga no Android, em testes.** O Voga agora também roda em celulares Android. Ele abre as suas investigações, coleta os dados oficiais e as notícias e mostra tudo no celular, com o menu de páginas num botão no alto da tela. As sessões ao vivo, os debates, os vídeos do YouTube, os modelos de IA integrados e o flowsint ficam só no computador. No celular, a IA é opcional: em **Configurações › IA**, você conecta um provedor que já usa, e sem ela a busca funciona por palavras-chave.
+
+### Limitações conhecidas
+- A versão Android ainda não está na Play Store e só coleta com o app aberto. As próximas versões trazem o acompanhamento de cidades (licitações, contratos, orçamento e obras), os sinais para conferir e os alertas com o app fechado.
+
 ## [0.4.0] - 2026-10-30
 
 ### Mudanças

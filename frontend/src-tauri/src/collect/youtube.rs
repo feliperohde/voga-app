@@ -63,6 +63,10 @@ fn download_url() -> &'static str {
 
 /// yt-dlp in the app data folder: downloaded when missing, updated when a week old.
 async fn ytdlp(pool: &SqlitePool, app_data_dir: &Path) -> Result<PathBuf> {
+    // Android runs no program downloaded to the app's folder (W^X)
+    if cfg!(mobile) {
+        anyhow::bail!("YouTube videos are collected on the computer only");
+    }
     let path = app_data_dir.join("bin").join(binary_name());
     if !path.exists() {
         log::info!("YouTube: downloading yt-dlp to {}", path.display());

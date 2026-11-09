@@ -2,6 +2,7 @@ import { AudioLines, FileText, GitCompareArrows, Hash, Landmark, LayoutDashboard
 import type { OpenContext } from '@/contexts/InvestigationContext';
 import type { MessageKey } from '@/i18n';
 import type { Investigation, InvestigationKind } from '@/services/investigationService';
+import { IS_ANDROID } from '@/lib/utils';
 
 export interface NavPage {
   label: MessageKey;
@@ -21,6 +22,8 @@ const POLITICS: NavPage[] = [
   { label: 'nav.map', href: '/map', icon: Network },
   { label: 'nav.ask', href: '/ask', icon: MessageSquareText },
 ];
+// No live sessions on the phone
+const POLITICS_HERE = IS_ANDROID ? POLITICS.filter(page => page.href !== '/live' && page.href !== '/debate') : POLITICS;
 
 const INTEREST: NavPage[] = [
   { label: 'nav.overview', href: '/investigation', icon: LayoutDashboard },
@@ -48,7 +51,7 @@ const JOURNAL: NavPage[] = [
 export function navPages(context: OpenContext, scope: Investigation[]): NavPage[] {
   if (!context) return [];
   if (context.kind === 'journal') return JOURNAL;
-  if (scope.length === 1) return scope[0].kind === 'interest' ? INTEREST : POLITICS;
+  if (scope.length === 1) return scope[0].kind === 'interest' ? INTEREST : POLITICS_HERE;
   // The Map needs someone's records
   return COMPARE.filter(page => page.href !== '/map' || scope.some(i => i.kind === 'politics'));
 }

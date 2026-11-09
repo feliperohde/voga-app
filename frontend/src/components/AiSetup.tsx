@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { useI18n } from '@/i18n';
+import { IS_ANDROID } from '@/lib/utils';
 import { ProviderConnect } from '@/components/ProviderConnect';
 import { BuiltinModel, builtinService, ComputerProfile, DownloadProgress, formatSize, isAvailable } from '@/services/builtinService';
 import { AiSettings, settingsService } from '@/services/settingsService';
@@ -40,8 +41,13 @@ async function check(): Promise<Setup> {
   return missing.length ? { state: 'download', missing, settings } : { state: 'ready' };
 }
 
-/** Home: until the AI can run, what to download (built-in) or to choose (other providers). */
+/** Home: until the AI can run, what to download (built-in) or to choose (other providers). On the
+ * phone the AI is optional (Settings › AI): nothing to set up. */
 export function AiSetup() {
+  return IS_ANDROID ? null : <AiSetupCard />;
+}
+
+function AiSetupCard() {
   const { t } = useI18n();
   const router = useRouter();
   const [setup, setSetup] = useState<Setup>({ state: 'loading' });

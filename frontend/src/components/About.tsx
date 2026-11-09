@@ -9,6 +9,7 @@ import { VogaMark } from '@/components/VogaMark';
 import { useUpdates } from '@/components/UpdateProvider';
 import { UiLanguageSelect } from '@/i18n/UiLanguageSelect';
 import { useI18n } from '@/i18n';
+import { IS_ANDROID } from '@/lib/utils';
 
 export function About() {
   const { t } = useI18n();
@@ -30,10 +31,12 @@ export function About() {
           {version && <span className="text-sm text-gray-500">v{version}</span>}
         </div>
         <p className="text-sm text-gray-600">{t('about.tagline')}</p>
-        <Button variant="outline" size="sm" onClick={checkNow} disabled={checking}>
-          {checking ? <ThinkingOrb variant="working" size={14} className="mr-2" /> : <CheckCircle2 className="mr-2 h-3 w-3" />}
-          {checking ? t('about.checking') : t('about.checkUpdates')}
-        </Button>
+        {!IS_ANDROID && (
+          <Button variant="outline" size="sm" onClick={checkNow} disabled={checking}>
+            {checking ? <ThinkingOrb variant="working" size={14} className="mr-2" /> : <CheckCircle2 className="mr-2 h-3 w-3" />}
+            {checking ? t('about.checking') : t('about.checkUpdates')}
+          </Button>
+        )}
         <p className="text-xs text-gray-500">{t('about.privacy')}</p>
       </div>
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">

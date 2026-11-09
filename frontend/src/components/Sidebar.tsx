@@ -1,9 +1,10 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, Check, ChevronsUpDown, GitCompareArrows, Hash, Plus, Settings, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, GitCompareArrows, Hash, Menu, Plus, Settings, type LucideIcon } from 'lucide-react';
 import { TitleBar } from '@/components/TitleBar';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { ThinkingOrb } from '@/components/ThinkingOrb';
 import { NewInvestigationDialog } from '@/components/NewInvestigationDialog';
 import {
@@ -25,6 +26,8 @@ import { KIND_ICON, navPages } from '@/lib/nav';
 import type { InvestigationKind } from '@/services/investigationService';
 
 export const SIDEBAR_WIDTH = 220;
+/** The phone's top bar (h-11), in place of the sidebar below the md breakpoint. */
+export const MOBILE_BAR_HEIGHT = 44;
 
 /** The sidebar shows once something is open, never on Home. */
 export function useSidebarShown(): boolean {
@@ -211,17 +214,44 @@ function Pages() {
   );
 }
 
+/** A narrow screen (the phone): the sidebar is a drawer opened from a top bar. */
 export function Sidebar() {
-  const { t } = useI18n();
   const pathname = usePathname() ?? '/';
-  const router = useRouter();
   const shown = useSidebarShown();
-  const [creating, setCreating] = useState<InvestigationKind | null>(null);
+  const [drawer, setDrawer] = useState(false);
+  // Going somewhere closes the drawer
+  useEffect(() => setDrawer(false), [pathname]);
   if (!shown) return null;
 
   return (
-    <aside className="app-sidebar fixed inset-y-0 left-0 z-20 flex flex-col border-r border-gray-200 bg-gray-50" style={{ width: SIDEBAR_WIDTH }}>
-      <TitleBar />
+    <>
+      <aside className="app-sidebar fixed inset-y-0 left-0 z-20 hidden flex-col border-r border-gray-200 bg-gray-50 md:flex" style={{ width: SIDEBAR_WIDTH }}>
+        <TitleBar />
+        <SidebarBody />
+      </aside>
+      <div className="fixed inset-x-0 top-0 z-20 flex items-center border-b border-gray-200 bg-gray-50 md:hidden" style={{ height: MOBILE_BAR_HEIGHT }}>
+        <button onClick={() => setDrawer(true)} className="flex h-11 w-11 items-center justify-center text-gray-700" aria-label="Menu">
+          <Menu className="h-5 w-5" />
+        </button>
+        <TitleBar className="pl-0" />
+      </div>
+      <Sheet open={drawer} onOpenChange={setDrawer}>
+        <SheetContent side="left" className="flex flex-col gap-0 bg-gray-50 p-0 pt-11">
+          <SheetTitle className="sr-only">Menu</SheetTitle>
+          <SidebarBody />
+        </SheetContent>
+      </Sheet>
+    </>
+  );
+}
+
+function SidebarBody() {
+  const { t } = useI18n();
+  const pathname = usePathname() ?? '/';
+  const router = useRouter();
+  const [creating, setCreating] = useState<InvestigationKind | null>(null);
+  return (
+    <>
       <div className="space-y-1 px-2 pb-3 pt-1">
         <NavButton label={t('nav.home')} icon={ArrowLeft} active={false} onClick={() => router.push('/')} />
         <ContextPicker onNew={setCreating} />
@@ -234,6 +264,6 @@ export function Sidebar() {
         <NavButton label={t('nav.settings')} icon={Settings} active={pathname.startsWith('/settings')} onClick={() => router.push('/settings')} />
       </div>
       <NewInvestigationDialog open={creating !== null} kind={creating ?? undefined} onOpenChange={open => !open && setCreating(null)} />
-    </aside>
+    </>
   );
 }

@@ -9,6 +9,7 @@ import { CollectSettings } from '@/components/CollectSettings';
 import { FlowsintSettings } from '@/components/FlowsintSettings';
 import { About } from '@/components/About';
 import { useI18n } from '@/i18n';
+import { IS_ANDROID } from '@/lib/utils';
 
 export default function SettingsPage() {
   const { t } = useI18n();
@@ -23,10 +24,10 @@ export default function SettingsPage() {
       <PageHeader title={t('nav.settings')} />
       <div className="mx-auto max-w-3xl px-4 py-6 sm:px-8">
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList>
+          <TabsList className="max-w-full overflow-x-auto">
             <TabsTrigger value="ai">{t('settings.tabs.ai')}</TabsTrigger>
             <TabsTrigger value="collect">{t('settings.tabs.collect')}</TabsTrigger>
-            <TabsTrigger value="flowsint">flowsint</TabsTrigger>
+            {!IS_ANDROID && <TabsTrigger value="flowsint">flowsint</TabsTrigger>}
             <TabsTrigger value="appearance">{t('settings.tabs.appearance')}</TabsTrigger>
             <TabsTrigger value="about">{t('settings.tabs.about')}</TabsTrigger>
           </TabsList>

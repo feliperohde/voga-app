@@ -8,6 +8,7 @@ node_modules/
 *.pem
 .env
 .serena/
+.idea/
 
 # Built by scripts/tauri-auto.js (the built-in models' sidecar)
 frontend/src-tauri/binaries/

@@ -124,6 +124,12 @@
     @apply border-border;
   }
 
+  /* A grid whose columns start at sm: is one column on a phone; an implicit (auto) column would
+     grow to its longest line, truncated text included, past the screen. grid-cols-* overrides it. */
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   html.dark {
     color-scheme: dark;
   }
