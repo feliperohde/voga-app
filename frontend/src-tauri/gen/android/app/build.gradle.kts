@@ -28,7 +28,9 @@ android {
     namespace = "com.voga.app"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
-        applicationId = "com.voga.app"
+        // The Play Store's name for the app: com.voga.app was taken there. The code's package (namespace,
+        // the JNI names in src-tauri/src/android.rs) and Tauri's identifier stay com.voga.app.
+        applicationId = "com.paideica.voga"
         minSdk = 24
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
