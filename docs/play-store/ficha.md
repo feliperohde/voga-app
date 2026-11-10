@@ -48,8 +48,8 @@ Tudo o que se cola no Play Console, num lugar só. Ao mudar o app, revise a seç
 **Tags:** governo, transparência, finanças.
 
 **E-mail de contato:** contact@paideica.com
-**Site:** https://github.com/feliperohde/voga-app
-**Política de privacidade:** https://feliperohde.github.io/voga-app/privacidade.html
+**Site:** https://feliperohde.github.io/voga/
+**Política de privacidade:** https://feliperohde.github.io/voga/privacidade.html
 
 **Recursos gráficos** (gerados em `docs/play-store/`):
 - ícone 512 × 512 PNG;
@@ -58,7 +58,7 @@ Tudo o que se cola no Play Console, num lugar só. Ao mudar o app, revise a seç
 
 ## Conteúdo do app (Política › Conteúdo do app)
 
-- **Política de privacidade:** https://feliperohde.github.io/voga-app/privacidade.html
+- **Política de privacidade:** https://feliperohde.github.io/voga/privacidade.html
 - **Anúncios:** não, o app não contém anúncios.
 - **Acesso ao app:** todas as funcionalidades estão disponíveis sem acesso especial (sem login).
 - **Classificação do conteúdo** (questionário IARC), categoria **Utilitário, produtividade, comunicação ou outro**:
