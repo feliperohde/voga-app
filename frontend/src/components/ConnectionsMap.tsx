@@ -1,5 +1,7 @@
 'use client';
 
+import { IS_ANDROID } from '@/lib/utils';
+
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronDown, Search, Share2, X } from 'lucide-react';
@@ -832,7 +834,8 @@ export function ConnectionsMap({ investigationIds }: { investigationIds: string[
             <Switch checked={options.suggested} onCheckedChange={suggested => setOptions({ ...options, suggested })} />
             {t('map.suggested')}
           </label>
-          {investigationIds.length === 1 && <FlowsintButton investigationId={investigationIds[0]} />}
+          {/* flowsint runs in Docker or on a server: not from the phone for now */}
+          {!IS_ANDROID && investigationIds.length === 1 && <FlowsintButton investigationId={investigationIds[0]} />}
         </div>
       </div>
       <div ref={containerRef} className="relative min-h-0 flex-1 overflow-hidden">

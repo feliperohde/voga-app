@@ -37,9 +37,11 @@ export default function SettingsPage() {
           <TabsContent value="collect" className="pt-4">
             <CollectSettings />
           </TabsContent>
-          <TabsContent value="flowsint" className="pt-4">
-            <FlowsintSettings />
-          </TabsContent>
+          {!IS_ANDROID && (
+            <TabsContent value="flowsint" className="pt-4">
+              <FlowsintSettings />
+            </TabsContent>
+          )}
           <TabsContent value="appearance" className="pt-4">
             <AppearanceSettings />
           </TabsContent>
