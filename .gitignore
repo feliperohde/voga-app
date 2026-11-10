@@ -1,6 +1,7 @@
-# The global gitignore of this machine hides every scripts/ folder: these are part of the repo
+# The global gitignore of this machine hides every scripts/ and docs/ folder: these are part of the repo
 !scripts/
 !frontend/scripts/
+!docs/
 
 /target
 node_modules/
