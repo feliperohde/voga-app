@@ -24,7 +24,7 @@ export default function SettingsPage() {
       <PageHeader title={t('nav.settings')} />
       <div className="mx-auto max-w-3xl px-4 py-6 sm:px-8">
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className="max-w-full overflow-x-auto">
+          <TabsList className="max-w-full overflow-x-auto android:max-md:-mx-4 android:max-md:-mt-6 android:max-md:w-[calc(100%+2rem)] android:max-md:max-w-none">
             <TabsTrigger value="ai">{t('settings.tabs.ai')}</TabsTrigger>
             <TabsTrigger value="collect">{t('settings.tabs.collect')}</TabsTrigger>
             {!IS_ANDROID && <TabsTrigger value="flowsint">flowsint</TabsTrigger>}

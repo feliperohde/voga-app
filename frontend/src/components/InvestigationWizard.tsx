@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { OfficialPicker } from '@/components/OfficialDialog';
 import { FollowCity } from '@/components/FollowCity';
 import { IS_ANDROID } from '@/lib/utils';
+import { useAndroidBack } from '@/lib/android';
 import { ThinkingOrb } from '@/components/ThinkingOrb';
 import { useInvestigation } from '@/contexts/InvestigationContext';
 import { useI18n, type MessageKey } from '@/i18n';
@@ -68,6 +69,8 @@ const splitAliases = (aliases: string) =>
 function Steps({ steps, current }: { steps: Step[]; current: Step }) {
   const { t } = useI18n();
   const index = steps.indexOf(current);
+  // A single step (a city) has no progress to show
+  if (steps.length < 2) return null;
   return (
     <div className="space-y-2">
       <p className="text-xs font-medium text-gray-500">
@@ -115,7 +118,11 @@ function Example({ title, lines }: { title: string; lines: string[] }) {
  * names the news use), the official records of each person, other sources, and what happens
  * next. The investigation exists from the second step on; the rest can be skipped.
  */
-export function InvestigationWizard({ kind: chosen, onDone }: { kind?: InvestigationKind; onDone?: () => void }) {
+/**
+ * `onBack`: Android shows the way back as an arrow at the top of the screen (Material's top app
+ * bar), not as a button at the bottom: the screen holding the wizard renders it.
+ */
+export function InvestigationWizard({ kind: chosen, onDone, onBack }: { kind?: InvestigationKind; onDone?: () => void; onBack?: (back: (() => void) | null) => void }) {
   const { t } = useI18n();
   const router = useRouter();
   const { refresh, select } = useInvestigation();
@@ -152,6 +159,12 @@ export function InvestigationWizard({ kind: chosen, onDone }: { kind?: Investiga
     ? [...(chosen ? [] : (['kind'] as const)), 'subject']
     : [...(chosen ? [] : (['kind'] as const)), 'subject', ...(withOfficial ? (['official'] as const) : []), 'sources', 'done'];
   const next = () => setStep(steps[steps.indexOf(step) + 1]);
+  // The way back: from the subject to the kind, before anything is created
+  const back = step === 'subject' && !chosen && !created ? () => setStep('kind') : null;
+  const canGoBack = back !== null;
+  // Android: the arrow at the top (onBack) and the phone's back go there; no button at the bottom
+  useAndroidBack(back);
+  useEffect(() => onBack?.(canGoBack ? () => setStep('kind') : null), [canGoBack, onBack]);
   const typed = entries.filter(entry => entry.name.trim());
   const first = typed[0]?.name.trim() ?? '';
 
@@ -279,7 +292,7 @@ export function InvestigationWizard({ kind: chosen, onDone }: { kind?: Investiga
                   router.push('/spending');
                 }}
               />
-              {!chosen && (
+              {!chosen && !IS_ANDROID && (
                 <Button variant="ghost" onClick={() => setStep('kind')}>
                   {t('common.back')}
                 </Button>
@@ -359,7 +372,7 @@ export function InvestigationWizard({ kind: chosen, onDone }: { kind?: Investiga
             </div>
 
             <div className="flex items-center justify-between gap-2">
-              {created || chosen ? <span /> : (
+              {created || chosen || IS_ANDROID ? <span /> : (
                 <Button variant="ghost" onClick={() => setStep('kind')}>
                   {t('common.back')}
                 </Button>
@@ -530,7 +543,7 @@ export function InvestigationWizard({ kind: chosen, onDone }: { kind?: Investiga
   })();
 
   return (
-    <div ref={top} className="scroll-mt-6 space-y-6">
+    <div ref={top} className="scroll-mt-6 space-y-6 android:scroll-mt-[calc(var(--inset-top)+5rem)]">
       <Steps steps={steps} current={step} />
       {body}
     </div>

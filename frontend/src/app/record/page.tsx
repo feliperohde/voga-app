@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense, useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -46,7 +46,10 @@ const cnpjText = (cnpj: string) => cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\
 /** One purchase or contract: planned vs actual in value and time, its termos, its tender and its supplier. */
 function RecordView() {
   const { t, locale } = useI18n();
+  const router = useRouter();
   const id = useSearchParams()?.get('id') ?? '';
+  // A record is a detail: its way back is the arrow at the top (the city, or the alert it came from)
+  const back = () => (window.history.length > 1 ? router.back() : router.push('/spending'));
   const [detail, setDetail] = useState<SpendingDetail | null>(null);
 
   useEffect(() => {
@@ -59,8 +62,11 @@ function RecordView() {
 
   if (!detail) {
     return (
-      <div className="flex justify-center py-16">
-        <ThinkingOrb variant="working" size={28} />
+      <div>
+        <PageHeader onBack={back} />
+        <div className="flex justify-center py-16">
+          <ThinkingOrb variant="working" size={28} />
+        </div>
       </div>
     );
   }
@@ -74,7 +80,7 @@ function RecordView() {
 
   return (
     <div>
-      <PageHeader title={t(`record.kind.${kind}`)} />
+      <PageHeader title={t(`record.kind.${kind}`)} onBack={back} />
       <div className="mx-auto max-w-3xl space-y-4 px-4 py-6 sm:px-8">
         <div className="space-y-1">
           <h1 className="text-lg font-semibold text-gray-900">{record.label}</h1>

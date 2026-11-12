@@ -135,7 +135,7 @@ function CardMenu({ name, onDelete }: { name: string; onDelete: () => void }) {
     <div onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="-mr-2 -mt-1 h-8 w-8 flex-shrink-0" title={t('common.moreOptions')} aria-label={t('common.moreOptionsOf', { name })}>
+          <Button variant="ghost" size="icon" className="-mr-2 -mt-1 h-8 w-8 flex-shrink-0 touch:h-11 touch:w-11" title={t('common.moreOptions')} aria-label={t('common.moreOptionsOf', { name })}>
             <MoreHorizontal className="h-4 w-4" />
           </Button>
         </DropdownMenuTrigger>
@@ -197,13 +197,13 @@ export function InvestigationCard({
       {status.kind !== 'spending' && (
         <HighlightBlock highlight={status.latest} onOpen={() => (picked !== undefined ? onOpen() : status.latest && onHighlight(status.latest))} />
       )}
-      <div className="grid grid-cols-4 gap-2">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2">
         <Figure value={status.sources} label={t('home.sources')} alert={status.failing > 0 ? t('status.failingShort', { count: status.failing }) : null} />
         <Figure value={status.documents} label={t('home.documents')} />
         {status.kind !== 'spending' && <Figure value={status.insights} label={t('status.insights')} />}
         {status.kind !== 'spending' && <Figure value={status.contradictions.confirmed} label={t('status.contradictions')} />}
       </div>
-      <p className="mt-auto truncate text-xs text-gray-500">{footer.join(' · ')}</p>
+      <p className="mt-auto line-clamp-2 text-xs text-gray-500">{footer.join(' · ')}</p>
     </div>
   );
 }

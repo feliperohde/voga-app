@@ -14,8 +14,8 @@ export function TitleBar({ children, className }: { children?: React.ReactNode; 
   const { t } = useI18n();
   const router = useRouter();
   return (
-    <div className={cn('window-controls-gap flex h-11 flex-shrink-0 items-center justify-between gap-4 pl-4 pr-2', className)}>
-      <button onClick={() => router.push('/')} className="flex items-center gap-2" title={t('nav.home')}>
+    <div className={cn('window-controls-gap flex h-11 flex-shrink-0 items-center justify-between gap-4 pl-4 pr-2 android:h-16', className)}>
+      <button onClick={() => router.push('/')} className="flex h-11 items-center gap-2" title={t('nav.home')}>
         <VogaMark size={22} />
         <span className="text-base font-semibold tracking-tight text-gray-900">Voga</span>
       </button>

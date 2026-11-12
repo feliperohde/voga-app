@@ -22,12 +22,13 @@ function Card({ title, help, action, children }: { title?: string; help?: string
   return (
     <section className="space-y-3 rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
       {(title || action) && (
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            {title && <h2 className="font-semibold text-gray-900">{title}</h2>}
-            {help && <p className="text-sm text-gray-600">{help}</p>}
+        <div>
+          {/* The action shares the title's line; the help runs the card's full width below */}
+          <div className="flex items-center justify-between gap-3">
+            {title && <h2 className="min-w-0 font-semibold text-gray-900">{title}</h2>}
+            {action}
           </div>
-          {action}
+          {help && <p className="text-sm text-gray-600">{help}</p>}
         </div>
       )}
       {children}
@@ -152,7 +153,7 @@ export default function SpendingPage() {
       <PageHeader title={current.name} />
       <div className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-8">
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className="max-w-full overflow-x-auto">
+          <TabsList className="max-w-full overflow-x-auto android:max-md:-mx-4 android:max-md:-mt-6 android:max-md:w-[calc(100%+2rem)] android:max-md:max-w-none">
             <TabsTrigger value="summary">{t('city.tabs.summary')}</TabsTrigger>
             <TabsTrigger value="contracts">{t('city.tabs.contracts')}</TabsTrigger>
             <TabsTrigger value="purchases">{t('city.tabs.purchases')}</TabsTrigger>

@@ -1,10 +1,9 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, Check, ChevronsUpDown, GitCompareArrows, Hash, Menu, Plus, Settings, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, GitCompareArrows, Hash, Plus, Settings, type LucideIcon } from 'lucide-react';
 import { TitleBar } from '@/components/TitleBar';
-import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { ThinkingOrb } from '@/components/ThinkingOrb';
 import { NewInvestigationDialog } from '@/components/NewInvestigationDialog';
 import {
@@ -26,8 +25,6 @@ import { KIND_ICON, navPages, overviewHref } from '@/lib/nav';
 import type { InvestigationKind } from '@/services/investigationService';
 
 export const SIDEBAR_WIDTH = 220;
-/** The phone's top bar (h-11), in place of the sidebar below the md breakpoint. */
-export const MOBILE_BAR_HEIGHT = 44;
 
 /** The sidebar shows once something is open, never on Home. */
 export function useSidebarShown(): boolean {
@@ -41,11 +38,12 @@ function NavButton({ label, icon: Icon, active, onClick, recording }: { label: s
     <button
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
-      className={`flex h-8 w-full items-center gap-2.5 rounded-md px-3 text-sm transition-colors ${
-        active ? 'bg-gray-200/70 font-medium text-gray-900' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+      // Android: Material's drawer item (56 px, a rounded indicator behind the open page)
+      className={`flex h-8 w-full items-center gap-2.5 rounded-md px-3 text-sm transition-colors touch:h-11 android:h-14 android:gap-3 android:rounded-full android:px-4 android:font-medium ${
+        active ? 'bg-gray-200/70 font-medium text-gray-900' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 android:text-gray-700'
       }`}
     >
-      <Icon className="h-4 w-4 flex-shrink-0" />
+      <Icon className="h-4 w-4 flex-shrink-0 android:h-6 android:w-6" />
       <span className="truncate">{label}</span>
       {recording && <span className="ml-auto h-2 w-2 flex-shrink-0 animate-pulse rounded-full bg-red-500" aria-label="●" />}
     </button>
@@ -79,7 +77,7 @@ function ContextPicker({ onNew }: { onNew: (kind: InvestigationKind) => void }) 
       <DropdownMenuTrigger asChild>
         <button className="flex w-full items-center gap-2 rounded-md border border-gray-200 bg-white px-3 py-2 text-left text-sm shadow-sm hover:bg-gray-50">
           <span className="min-w-0 flex-1">
-            <span className="block text-[11px] uppercase tracking-wide text-gray-500">{caption}</span>
+            <span className="block text-xs text-gray-500">{caption}</span>
             <span className="block truncate font-medium text-gray-900">{label}</span>
           </span>
           <ChevronsUpDown className="h-4 w-4 flex-shrink-0 text-gray-400" />
@@ -183,7 +181,7 @@ function Pages() {
         ))}
       {scope.length > 1 && (
         <>
-          <div className="px-3 pb-1 pt-4 text-[11px] font-medium uppercase tracking-wide text-gray-500">{t('compare.open')}</div>
+          <div className="px-3 pb-1 pt-4 text-xs font-medium text-gray-500">{t('compare.open')}</div>
           {scope.map(investigation => (
             <NavButton
               key={investigation.id}
@@ -200,7 +198,7 @@ function Pages() {
       )}
       {context?.kind === 'journal' && interests.length > 0 && (
         <>
-          <div className="px-3 pb-1 pt-4 text-[11px] font-medium uppercase tracking-wide text-gray-500">{t('home.interests')}</div>
+          <div className="px-3 pb-1 pt-4 text-xs font-medium text-gray-500">{t('home.interests')}</div>
           {interests.map(interest => (
             <NavButton
               key={interest.id}
@@ -216,34 +214,17 @@ function Pages() {
   );
 }
 
-/** A narrow screen (the phone): the sidebar is a drawer opened from a top bar. */
+/** The sidebar, from md up. A narrow screen (the phone) has no drawer: its top bar (MobileTopBar)
+ * has the way up and the open city's or investigation's other pages, as an Android app's. */
 export function Sidebar() {
-  const pathname = usePathname() ?? '/';
   const shown = useSidebarShown();
-  const [drawer, setDrawer] = useState(false);
-  // Going somewhere closes the drawer
-  useEffect(() => setDrawer(false), [pathname]);
   if (!shown) return null;
 
   return (
-    <>
-      <aside className="app-sidebar fixed inset-y-0 left-0 z-20 hidden flex-col border-r border-gray-200 bg-gray-50 md:flex" style={{ width: SIDEBAR_WIDTH }}>
-        <TitleBar />
-        <SidebarBody />
-      </aside>
-      <div className="fixed inset-x-0 top-0 z-20 flex items-center border-b border-gray-200 bg-gray-50 md:hidden" style={{ height: MOBILE_BAR_HEIGHT }}>
-        <button onClick={() => setDrawer(true)} className="flex h-11 w-11 items-center justify-center text-gray-700" aria-label="Menu">
-          <Menu className="h-5 w-5" />
-        </button>
-        <TitleBar className="pl-0" />
-      </div>
-      <Sheet open={drawer} onOpenChange={setDrawer}>
-        <SheetContent side="left" className="flex flex-col gap-0 bg-gray-50 p-0 pt-11">
-          <SheetTitle className="sr-only">Menu</SheetTitle>
-          <SidebarBody />
-        </SheetContent>
-      </Sheet>
-    </>
+    <aside className="app-sidebar fixed inset-y-0 left-0 z-20 hidden flex-col border-r border-gray-200 bg-gray-50 md:flex" style={{ width: SIDEBAR_WIDTH }}>
+      <TitleBar />
+      <SidebarBody />
+    </aside>
   );
 }
 

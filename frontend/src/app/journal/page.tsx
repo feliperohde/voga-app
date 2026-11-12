@@ -151,7 +151,7 @@ function Journal() {
                 onClick={() => filter(option.id)}
                 aria-pressed={option.id === interestId}
                 className={cn(
-                  'rounded-full border px-3 py-1 text-sm transition',
+                  'touch-target rounded-full border px-3 py-1 text-sm transition android:h-8',
                   option.id === interestId ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50',
                 )}
               >

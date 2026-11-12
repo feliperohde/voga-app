@@ -12,6 +12,8 @@ import { UpdateProvider } from '@/components/UpdateProvider';
 import { ThemeProvider, useTheme } from '@/contexts/ThemeContext';
 import { InvestigationProvider } from '@/contexts/InvestigationContext';
 import { I18nProvider } from '@/i18n';
+import { IS_ANDROID } from '@/lib/utils';
+import { MobileTopBar, MobileTopBarProvider } from '@/components/MobileTopBar';
 
 /**
  * Runs before first paint: applies the saved (or system) theme so dark mode doesn't
@@ -23,12 +25,24 @@ const THEME_BOOTSTRAP = `try{var d=document.documentElement,t=localStorage.getIt
 
 function Toasts() {
   const { appearance } = useTheme();
-  return <Toaster position="bottom-right" theme={appearance} richColors closeButton />;
+  // Android: Material's snackbar (inverse surface, at the bottom, clear of the navigation bar)
+  if (IS_ANDROID) {
+    return (
+      <Toaster
+        position="bottom-center"
+        theme={appearance}
+        mobileOffset={{ bottom: 'calc(16px + var(--inset-bottom))' }}
+        toastOptions={{ unstyled: true, classNames: { toast: 'flex w-full items-center gap-3 rounded bg-gray-900 px-4 py-3 text-sm text-white shadow-lg', description: 'text-gray-300', actionButton: 'ml-auto font-medium text-blue-300' } }}
+      />
+    );
+  }
+  return <Toaster position="bottom-right" theme={appearance} richColors closeButton mobileOffset={{ bottom: 'calc(16px + var(--inset-bottom))' }} />;
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" suppressHydrationWarning>
+    // html.android: the `android:` Tailwind variant and the Android rules in globals.css
+    <html lang="pt-BR" className={IS_ANDROID ? 'android' : undefined} suppressHydrationWarning>
       <head>
         <title>Voga</title>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />
@@ -40,10 +54,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <ConfirmProvider>
                 <UpdateProvider>
                   <InvestigationProvider>
-                    <div className="flex">
-                      <Sidebar />
-                      <MainContent>{children}</MainContent>
-                    </div>
+                    <MobileTopBarProvider>
+                      <div className="flex">
+                        <Sidebar />
+                        <MobileTopBar />
+                        <MainContent>{children}</MainContent>
+                      </div>
+                    </MobileTopBarProvider>
                   </InvestigationProvider>
                   <Toasts />
                 </UpdateProvider>

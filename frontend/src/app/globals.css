@@ -89,7 +89,8 @@
     --card-foreground: 0 0% 3.9%;
     --popover: 0 0% 100%;
     --popover-foreground: 0 0% 3.9%;
-    --primary: 0 0% 9%;
+    /* Voga's petrol (#13343B, DESIGN.md) for primary buttons and the focus ring */
+    --primary: 190.5 51.3% 15.3%;
     --primary-foreground: 0 0% 98%;
     --secondary: 0 0% 96.1%;
     --secondary-foreground: 0 0% 9%;
@@ -101,7 +102,7 @@
     --destructive-foreground: 0 0% 98%;
     --border: 0 0% 89.8%;
     --input: 0 0% 89.8%;
-    --ring: 0 0% 3.9%;
+    --ring: 190.5 51.3% 15.3%;
     --radius: 0.75rem;
     /* Floating layers (menus, popovers, dialogs): translucent surface, blur, layered shadow */
     --glass-alpha: 0.78;
@@ -205,7 +206,11 @@
 
   /* Selection takes the active space's color (--space-tint, set by the sidebar) */
   :root {
-    --space-tint: 37 99 235;
+    --space-tint: 36 103 117;
+    /* Android draws the page under the status bar and the navigation bar and sets these to
+       their heights (lib/android.ts, MainActivity); 0 everywhere else */
+    --inset-top: 0px;
+    --inset-bottom: 0px;
   }
 
   ::selection {
@@ -282,6 +287,25 @@
   }
 
 }
+/* The Android app (html.android): it should feel like the phone's other apps, not a web page */
+@layer base {
+  html.android {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* No browser leftovers: long-pressing a link or an image opens no link menu */
+  html.android a,
+  html.android img {
+    -webkit-touch-callout: none;
+  }
+
+  /* A press shows on what was touched, as Material's state layer (over any background, in
+     either theme) */
+  html.android :is(button, a[href], [role='button'], [role='tab'], [role='option'], [role='menuitem']):not(:disabled):active {
+    background-image: linear-gradient(rgb(var(--palette-gray-900) / 0.1), rgb(var(--palette-gray-900) / 0.1));
+  }
+}
+
 /* Floating layers: menus, popovers, selects, dialogs, sheets, toasts. Kept to
    surfaces that float over the page; reading surfaces stay opaque. */
 @layer components {
@@ -292,8 +316,32 @@
     box-shadow: var(--elevation-3);
   }
 
+  /* Android: solid surfaces, no frosted glass (a web look; Material's layers are opaque) */
+  html.android .glass {
+    background-color: rgb(var(--palette-base-white));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
   .elevation-1 {
     box-shadow: var(--elevation-1);
+  }
+
+  /* A small control (a switch, a chip) keeps its size and gets a 44 px area for a finger */
+  @media (pointer: coarse) {
+    .touch-target {
+      position: relative;
+    }
+
+    .touch-target::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+      transform: translate(-50%, -50%);
+    }
   }
 
   .elevation-2 {
@@ -309,7 +357,8 @@ html.dark {
   --card-foreground: 220 18.7% 93.7%;
   --popover: 223 13.7% 10.0%;
   --popover-foreground: 220 18.7% 93.7%;
-  --primary: 220 18.7% 93.7%;
+  /* The petrol, light (#8CC5CF): 10:1 on the page */
+  --primary: 188.9 41.2% 68%;
   --primary-foreground: 223 13.7% 10.0%;
   --secondary: 220 13.4% 13.1%;
   --secondary-foreground: 220 18.7% 93.7%;
@@ -363,4 +412,12 @@ html.dark.theme-neon {
   --elevation-1: 0 1px 3px rgb(0 0 0 / 0.5);
   --elevation-2: 0 6px 16px -4px rgb(0 0 0 / 0.6);
   --elevation-3: 0 0 0 1px hsl(var(--neon-green) / 0.45), 0 20px 44px -12px rgb(0 0 0 / 0.75);
+}
+
+/* Android: cards sit flat, outlined, as Material's outlined cards; menus and dialogs keep their
+   lift. Unlayered and last, so it holds in the dark themes too. */
+html.android {
+  --elevation-1: 0 0 #0000;
+  /* The phone's own font (Roboto, or the maker's), as every Android app */
+  --font-source-sans-3: Roboto, 'Google Sans', system-ui, sans-serif;
 }

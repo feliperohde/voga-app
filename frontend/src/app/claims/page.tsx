@@ -6,6 +6,7 @@ import { AlertTriangle, Check, CheckCircle2, ExternalLink, FileText, RotateCcw, 
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { SelectField } from '@/components/ui/select';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { PageHeader } from '@/components/PageHeader';
 import { ThinkingOrb } from '@/components/ThinkingOrb';
@@ -59,10 +60,12 @@ function FindingRow({ finding, claimant, onStatus }: { finding: Finding; claiman
   const links = officialLinks(finding.evidence.kind, finding.evidence.url);
 
   return (
+    // The text takes the card's width; the review buttons sit on their own row at the bottom (a
+    // phone, as Material's card actions) or beside the text from md up
     <div className={`rounded-md border bg-white p-3 ${tone} ${finding.status === 'rejected' ? 'opacity-60' : ''}`}>
-      <div className="flex items-start gap-2">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2 md:grid-cols-[auto_minmax(0,1fr)_auto]">
         <Icon className={`mt-0.5 h-4 w-4 flex-shrink-0 ${contradicts ? 'text-red-600' : 'text-green-600'}`} />
-        <div className="min-w-0 flex-1 space-y-1.5">
+        <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-x-2 text-sm">
             <span className="font-medium text-gray-900">{title}</span>
             <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${SCOPE_STYLE[scope]}`}>{t(`claims.scope.${scope}`)}</span>
@@ -73,12 +76,13 @@ function FindingRow({ finding, claimant, onStatus }: { finding: Finding; claiman
           <button
             disabled={!href}
             onClick={() => href && router.push(href)}
-            className="flex max-w-full items-center gap-1.5 text-left text-sm text-blue-700 hover:underline disabled:text-gray-700 disabled:no-underline"
+            className="flex max-w-full flex-wrap items-center gap-x-1.5 text-left text-sm text-blue-700 hover:underline disabled:text-gray-700 disabled:no-underline md:flex-nowrap"
           >
             <EvidenceIcon className="h-3.5 w-3.5 flex-shrink-0" />
-            <span className="truncate">{finding.evidence.title}</span>
-            <span className="flex-shrink-0 text-xs text-gray-500">
-              · {formatDate(locale, finding.date, { dateStyle: 'medium' })}
+            <span className="min-w-0 flex-1 truncate">{finding.evidence.title}</span>
+            {/* A phone: the date on its own line, so the title keeps the width */}
+            <span className="flex-shrink-0 text-xs text-gray-500 max-md:basis-full max-md:pl-5">
+              <span className="md:inline max-md:hidden">· </span>{formatDate(locale, finding.date, { dateStyle: 'medium' })}
               {finding.startTime != null && ` · ${formatClock(finding.startTime)}`}
             </span>
           </button>
@@ -104,19 +108,20 @@ function FindingRow({ finding, claimant, onStatus }: { finding: Finding; claiman
             </p>
           )}
         </div>
-        <div className="flex flex-shrink-0 gap-1">
+        <div className="col-span-2 mt-3 flex justify-end gap-2 border-t border-gray-100 pt-2 md:col-span-1 md:mt-0 md:gap-1 md:border-0 md:pt-0">
           {finding.status === 'suggested' ? (
             <>
-              <Button variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={() => onStatus('confirmed')}>
-                <Check className="mr-1 h-3.5 w-3.5" /> {t('claims.confirm')}
-              </Button>
-              <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => onStatus('rejected')}>
+              <Button variant="ghost" size="sm" className="md:h-7 md:px-2 md:text-xs" onClick={() => onStatus('rejected')}>
                 <X className="mr-1 h-3.5 w-3.5" /> {t('claims.reject')}
+              </Button>
+              <Button variant="outline" size="sm" className="md:h-7 md:px-2 md:text-xs" onClick={() => onStatus('confirmed')}>
+                <Check className="mr-1 h-3.5 w-3.5" /> {t('claims.confirm')}
               </Button>
             </>
           ) : (
-            <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" title={t('claims.undo')} onClick={() => onStatus('suggested')}>
-              <RotateCcw className="h-3.5 w-3.5" />
+            <Button variant="ghost" size="sm" className="md:h-7 md:px-2 md:text-xs" onClick={() => onStatus('suggested')}>
+              <RotateCcw className="h-3.5 w-3.5 md:mr-0" />
+              <span className="md:sr-only">{t('claims.undo')}</span>
             </Button>
           )}
         </div>
@@ -249,6 +254,16 @@ export default function ClaimsPage() {
     <div>
       <PageHeader title={t('nav.claims')} />
       <div className="mx-auto max-w-4xl space-y-4 px-4 py-6 sm:px-8">
+        {/* Which claims the list shows: tabs (scrollable on a phone, under the top bar on Android) */}
+        <Tabs value={view} onValueChange={next => setView(next as View)}>
+          <TabsList className="max-w-full justify-start overflow-x-auto [scrollbar-width:none] android:max-md:-mx-4 android:max-md:-mt-6 android:max-md:w-[calc(100%+2rem)] android:max-md:max-w-none [&::-webkit-scrollbar]:hidden">
+            {views.map(v => (
+              <TabsTrigger key={v} value={v} className="android:flex-none android:px-4">
+                {t(`claims.view.${v}`)} <span className="ml-1.5 tabular-nums opacity-70">{counts[v]}</span>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
         <p className="rounded-md border border-blue-100 bg-blue-50 p-3 text-sm text-blue-900">{t('claims.notice')}</p>
 
         {(progress?.analyzing || (status?.pending ?? 0) > 0) && (
@@ -260,14 +275,10 @@ export default function ClaimsPage() {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-2">
-          {views.map(v => (
-            <Button key={v} variant={view === v ? 'default' : 'outline'} size="sm" onClick={() => setView(v)}>
-              {t(`claims.view.${v}`)} <span className="ml-1.5 opacity-70">{counts[v]}</span>
-            </Button>
-          ))}
-          <div className="ml-auto flex gap-2">
-            <div className="w-44">
+        {/* A phone: the two filters share a full-width row */}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+            <div className="min-w-0 sm:w-44">
               <SelectField
                 value={person}
                 onValueChange={setPerson}
@@ -275,7 +286,7 @@ export default function ClaimsPage() {
                 options={[{ value: 'all', label: t('claims.everyone') }, ...targets.filter(t => t.kind === 'person').map(t => ({ value: t.id, label: t.name }))]}
               />
             </div>
-            <div className="w-56">
+            <div className="min-w-0 sm:w-56">
               <SelectField
                 value={kind}
                 onValueChange={value => setKind(value as typeof kind)}

@@ -53,11 +53,11 @@ export function Scoreboard({ scores, onOpen }: { scores: PersonScore[]; onOpen: 
                       <span className="block truncate font-medium text-gray-900">{score.name}</span>
                       <span className="block truncate text-xs text-gray-500">{score.investigationName}</span>
                     </span>
-                    <span className="col-start-2 flex min-w-0 items-center gap-3 sm:col-start-3">
-                      <span className="h-2 min-w-0 flex-1 rounded bg-gray-100" aria-hidden>
+                    <span className="col-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 sm:col-start-3">
+                      <span className="h-2 min-w-16 flex-1 rounded bg-gray-100" aria-hidden>
                         <span className="block h-full rounded bg-gray-700" style={{ width: `${(total / top) * 100}%` }} />
                       </span>
-                      <span className="flex-shrink-0 text-xs text-gray-600">
+                      <span className="min-w-0 text-xs text-gray-600">
                         {[
                           t('score.row.contradictions', { count: score.contradictions }),
                           t('score.row.false', { count: score.falseChecks }),

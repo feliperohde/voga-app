@@ -2,7 +2,9 @@
 
 import React, { useEffect } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { MOBILE_BAR_HEIGHT, SIDEBAR_WIDTH, useSidebarShown } from '@/components/Sidebar';
+import { SIDEBAR_WIDTH, useSidebarShown } from '@/components/Sidebar';
+import { MOBILE_BAR_HEIGHT, useMobileTopBarShown } from '@/components/MobileTopBar';
+import { applyInsets, installBack } from '@/lib/android';
 
 /** Height of the band that drags the window, as tall as the TitleBar (h-11). */
 const TITLE_BAR_HEIGHT = 44;
@@ -30,15 +32,24 @@ export function MainContent({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener('mousedown', onMouseDown);
   }, []);
 
+  const bar = useMobileTopBarShown();
+  // Android draws the page under its system bars: their size arrives as --inset-top/--inset-bottom;
+  // its back closes an open menu, sheet or dialog before leaving the page
+  useEffect(() => {
+    applyInsets();
+    installBack();
+  }, []);
+
   return (
     // The page fills the window and is opaque, even where the window lets the
     // material through (macOS); only the sidebar shows it
-    // On a narrow screen the sidebar is a drawer under a top bar (Sidebar)
+    // On a narrow screen every page but Home sits under a top bar (MobileTopBar), which also
+    // covers the status bar, and the sidebar is a drawer; Home's own header does both there
     <main
       className="min-w-0 flex-1 overflow-hidden pt-[var(--bar)] md:ml-[var(--side)] md:pt-0"
-      style={{ '--side': `${sidebar ? SIDEBAR_WIDTH : 0}px`, '--bar': `${sidebar ? MOBILE_BAR_HEIGHT : 0}px` } as React.CSSProperties}
+      style={{ '--side': `${sidebar ? SIDEBAR_WIDTH : 0}px`, '--bar': bar ? `calc(${MOBILE_BAR_HEIGHT}px + var(--inset-top))` : '0px' } as React.CSSProperties}
     >
-      <div className="h-[calc(100vh-var(--bar))] w-full min-w-0 max-w-full overflow-y-auto overflow-x-hidden bg-background md:h-screen">{children}</div>
+      <div className="h-[calc(100vh-var(--bar))] w-full min-w-0 max-w-full overflow-y-auto overflow-x-hidden bg-background pb-[var(--inset-bottom)] md:h-screen">{children}</div>
     </main>
   );
 }

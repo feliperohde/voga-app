@@ -2,6 +2,23 @@
 
 As versões mais recentes ficam no topo. Cada entrada descreve, para quem usa o Voga, o que mudou naquela versão.
 
+## [0.5.1] - 2026-11-11
+
+### Mudanças
+- **Tela inteira no celular.** A barra do topo vai até o relógio, as páginas terminam acima da barra de navegação e os ícones das barras do Android acompanham o tema claro ou escuro escolhido no Voga.
+- **Com cara de app Android.** No celular, a barra do topo mostra o título da página e, à esquerda, a seta para voltar, como em qualquer app Android: da cidade para o Início, de Fontes, Documentos, Mapa ou Perguntar para a cidade, de uma licitação ou um contrato para a tela anterior. As outras páginas da cidade ficam no menu ⋮, à direita; o menu lateral fica só no computador. As abas, botões, campos, menus e avisos seguem o visual do Android, e o app usa a fonte do celular. O botão voltar do Android fecha o que estiver aberto (o teclado, um menu, uma janela) ou volta um passo do guia do primeiro acesso antes de voltar de página.
+- **Em português.** No Android, o Voga abre em português mesmo num celular configurado em outro idioma. Dá para trocar em **Configurações › Sobre**.
+- **Feito para o dedo.** Em telas de toque, botões, abas, campos e menus têm pelo menos o tamanho de uma ponta de dedo. No computador, continuam compactos.
+- **Notificações na hora certa.** O Voga pede permissão para notificar quando você acompanha a primeira cidade, e não mais ao abrir pela primeira vez. Se as notificações estiverem desligadas, a página de Alertas mostra um botão para ativá-las.
+- **As cores do Voga.** Botões, links, seleção e as barras do orçamento passam a usar o verde-petróleo do ícone do Voga no lugar do azul, nos temas claro e escuro.
+- **Achados mais fáceis de ler no celular.** Num achado da IA (possível contradição ou promessa cumprida), o texto ocupa a largura toda e os botões Confirmar e Rejeitar ficam numa linha embaixo. Em Promessas, Todas, A revisar, Contraditas e Cumpridas viraram abas, e os dois filtros dividem a mesma linha.
+
+### Correções
+- Diferenças pequenas apareciam como 0%: um desconto de 0,2% saía "0% abaixo do estimado". Abaixo de 10%, a porcentagem agora tem uma casa decimal.
+- Os seletores cortavam o texto no meio de uma palavra; agora ele termina em reticências.
+- Em **Fontes**, uma cidade mostrava o cartão **Tipo** com o seletor vazio. Uma cidade não muda de tipo, e o cartão não aparece mais para ela.
+- No celular, o campo de **Perguntar** e a parte de baixo do **Mapa** ficavam escondidos sob a barra do topo, e as instruções do Mapa falavam em mouse.
+
 ## [0.5.0] - 2026-11-09
 
 ### Novidades
@@ -35,7 +52,6 @@ As versões mais recentes ficam no topo. Cada entrada descreve, para quem usa o 
 
 ### Correções
 - Prefeituras que publicam no PNCP sem informar o poder (como Jales, SP) ficavam de fora: as licitações e os contratos delas agora são coletados. Só a Câmara Municipal e o Judiciário ficam de fora.
-
 ### Limitações conhecidas
 - O orçamento mostra o valor liquidado (a despesa reconhecida), não o pago: o relatório do SICONFI por área não traz o pagamento.
 - O valor com aditivos e o prazo atual de um contrato aparecem quando você o abre, que é quando o Voga lê os termos no PNCP.

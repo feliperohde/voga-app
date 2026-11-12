@@ -119,7 +119,7 @@ export function ProviderConnect({ onConnected }: { onConnected?: () => void }) {
             <Label htmlFor="connect-key">{t('settings.ai.apiKey')}</Label>
             <Input id="connect-key" type="password" value={key} onChange={e => setKey(e.target.value)} placeholder={t(connectable.endpoint ? 'settings.ai.keyOptional' : 'connect.keyPlaceholder')} />
             {connectable.keyUrl && (
-              <button onClick={() => openExternal(connectable.keyUrl!)} className="inline-flex items-center gap-1 text-xs text-blue-700 hover:underline">
+              <button onClick={() => openExternal(connectable.keyUrl!)} className="inline-flex items-center gap-1 text-xs text-blue-700 hover:underline touch:min-h-11 touch:text-sm">
                 <ExternalLink className="h-3 w-3" /> {t('connect.getKey')}
               </button>
             )}

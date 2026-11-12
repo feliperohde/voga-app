@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Home } from 'lucide-react';
 import { useSidebarShown } from '@/components/Sidebar';
+import { useMobileTopBar, useUpHref } from '@/components/MobileTopBar';
 import { TitleBar } from '@/components/TitleBar';
 import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
@@ -58,12 +59,42 @@ interface PageHeaderProps {
 export function PageHeader({ title, onBack, actions, actionsInCorner = false, className }: PageHeaderProps) {
   const { t } = useI18n();
   const router = useRouter();
+  // A narrow screen (the phone): the page's way up, its title and its actions go to the top bar,
+  // as an Android app's top app bar (Up: the screen above, MobileTopBar's useUpHref); a detail
+  // passes onBack (back where it came from). This header shows from md up.
+  const upHref = useUpHref();
+  const { slot } = useMobileTopBar();
+
+  return (
+    <>
+      {slot &&
+        createPortal(
+          <>
+            <button
+              onClick={onBack ?? (() => router.push(upHref))}
+              className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full text-gray-800"
+              aria-label={onBack || upHref !== '/' ? t('common.back') : t('nav.home')}
+            >
+              <ArrowLeft className="h-6 w-6" />
+            </button>
+            <h1 className="min-w-0 flex-1 truncate pl-1 text-[1.375rem] leading-7 text-gray-900">{title}</h1>
+            {actions && <div className="flex flex-shrink-0 items-center gap-1 pr-1">{actions}</div>}
+          </>,
+          slot,
+        )}
+      <PageHeaderWide title={title} onBack={onBack} actions={actions} actionsInCorner={actionsInCorner} className={className} />
+    </>
+  );
+}
+
+function PageHeaderWide({ title, onBack, actions, actionsInCorner = false, className }: PageHeaderProps) {
+  const { t } = useI18n();
+  const router = useRouter();
   const context = useContext(PageActionsContext);
-  // Without the sidebar (a page opened from Home), the logo's row and the way back are here
   const home = !useSidebarShown();
 
   return (
-    <div className="sticky top-0 z-10 bg-white border-b border-gray-200">
+    <div className="sticky top-0 z-10 border-b border-gray-200 bg-white max-md:hidden">
       {home && <TitleBar />}
       <div className={cn('relative mx-auto flex items-center justify-between gap-4 px-4 py-6 sm:px-8', home && 'pt-2', actionsInCorner && 'pr-40 sm:pr-48', className)}>
         <div className="flex min-w-0 items-center gap-4">

@@ -8,3 +8,5 @@
 # The Rust core's JNI entry (src-tauri/src/android.rs: Java_com_voga_app_VogaNative_runOnce)
 -keep class com.voga.app.VogaNative { *; }
 -keepclasseswithmembernames class * { native <methods>; }
+# The page's bridge to Android (MainActivity.Bridge): called by name from JavaScript
+-keepclassmembers class com.voga.app.MainActivity$Bridge { @android.webkit.JavascriptInterface <methods>; }

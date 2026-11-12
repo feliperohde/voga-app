@@ -38,14 +38,14 @@ export function DocumentRow({ document, investigation }: { document: DocumentSum
   return (
     <button
       onClick={() => router.push(`/document?id=${encodeURIComponent(document.id)}`)}
-      className="flex w-full items-start gap-3 rounded-md px-3 py-2.5 text-left hover:bg-gray-50"
+      className="flex w-full items-start gap-3 px-3 py-2.5 text-left hover:bg-gray-50"
     >
       <Icon className="mt-0.5 h-4 w-4 flex-shrink-0 text-gray-500" />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium text-gray-900">{document.title}</span>
         <span className="block truncate text-xs text-gray-500">
           {RECORD_KINDS.includes(document.kind) && (
-            <span title={t('documents.recordHelp')} className="mr-1.5 rounded bg-blue-50 px-1 py-px text-[10px] font-medium uppercase text-blue-800">
+            <span title={t('documents.recordHelp')} className="mr-1.5 rounded bg-blue-50 px-1 py-px text-xs font-medium text-blue-800">
               {t('documents.record')}
             </span>
           )}

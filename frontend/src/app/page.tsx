@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Bell, GitCompareArrows, Settings } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bell, GitCompareArrows, Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ThinkingOrb } from '@/components/ThinkingOrb';
 import { VogaMark } from '@/components/VogaMark';
@@ -30,8 +30,21 @@ const NEWS = 8;
 
 function Welcome({ onDone }: { onDone: () => void }) {
   const { t } = useI18n();
+  // The wizard's way back (its previous step): on Android, an arrow at the top left, where an
+  // Android app's top bar has it (and the phone's back does the same)
+  const [back, setBack] = useState<(() => void) | null>(null);
+  const onBack = useCallback((next: (() => void) | null) => setBack(() => next), []);
   return (
-    <div className="mx-auto max-w-2xl space-y-6 px-4 py-12 sm:px-6">
+    <div className="mx-auto max-w-2xl space-y-6 px-4 py-12 sm:px-6 android:pt-[calc(var(--inset-top)+4rem)]">
+      {IS_ANDROID && (
+        <div className="fixed inset-x-0 top-0 z-10 flex h-[calc(4rem+var(--inset-top))] items-center bg-background px-1 pt-[var(--inset-top)]">
+          {back && (
+            <button onClick={back} className="flex h-12 w-12 items-center justify-center rounded-full text-gray-800" aria-label={t('common.back')}>
+              <ArrowLeft className="h-6 w-6" />
+            </button>
+          )}
+        </div>
+      )}
       <div className="space-y-3 text-center">
         <div className="flex justify-center">
           <VogaMark size={64} />
@@ -41,7 +54,7 @@ function Welcome({ onDone }: { onDone: () => void }) {
       </div>
       <AiSetup />
       <div className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
-        <InvestigationWizard onDone={onDone} />
+        <InvestigationWizard onDone={onDone} onBack={IS_ANDROID ? onBack : undefined} />
       </div>
     </div>
   );
@@ -154,7 +167,7 @@ function Dashboard() {
 
   return (
     <div>
-      <header className="sticky top-0 z-10 border-b border-gray-200 bg-white">
+      <header className="sticky top-0 z-10 border-b border-gray-200 bg-white pt-[var(--inset-top)]">
         <TitleBar className="pr-4 sm:pr-8">
           <div className="flex min-w-0 items-center gap-2">
             {live?.phase === 'recording' && (
@@ -244,7 +257,7 @@ function Dashboard() {
                         onClick={() => (picked ? pick(interest.id) : openJournal(`/journal?id=${encodeURIComponent(interest.id)}`))}
                         aria-pressed={picked ? picked.includes(interest.id) : undefined}
                         className={cn(
-                          'flex items-center gap-2 rounded-full border bg-white px-3 py-1.5 text-sm shadow-sm hover:bg-gray-50',
+                          'flex items-center gap-2 rounded-full border bg-white px-3 py-1.5 text-sm shadow-sm hover:bg-gray-50 touch:min-h-11',
                           picked?.includes(interest.id) ? 'border-gray-900 ring-1 ring-gray-900' : 'border-gray-200 hover:border-gray-300',
                         )}
                       >
@@ -279,7 +292,7 @@ function Dashboard() {
         )}
       </div>
       {picked && (
-        <div className="sticky bottom-4 z-20 mx-auto flex w-fit items-center gap-3 rounded-full border border-gray-200 bg-white px-4 py-2 shadow-lg">
+        <div className="sticky bottom-[calc(1rem+var(--inset-bottom))] z-20 mx-auto flex w-fit items-center gap-3 rounded-full border border-gray-200 bg-white px-4 py-2 shadow-lg">
           <span className="text-sm text-gray-700">{picked.length < 2 ? t('compare.pickHelp') : t('compare.picked', { count: picked.length })}</span>
           <Button size="sm" onClick={compare} disabled={picked.length < 2}>
             {t('compare.open.button')}

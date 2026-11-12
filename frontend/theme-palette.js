@@ -66,6 +66,27 @@ const NEON_NEUTRAL = {
   950: '#ffffff',
 };
 
+/**
+ * Voga's ink (DESIGN.md): the petrol of the mark (#13343B at 900) in place of Tailwind's blue,
+ * which the UI uses for links, selection, unread marks and the budget's bars. 600 (fills, link
+ * text) is 6.4:1 on white; in dark mode it becomes 400 (6.2:1 on the page).
+ */
+const PETROL = {
+  50: '#EEF6F7',
+  100: '#D5E9EC',
+  200: '#AED4DA',
+  300: '#7FB7C1',
+  400: '#5A9DAA',
+  500: '#3A8191',
+  600: '#246775',
+  700: '#1C5360',
+  800: '#17434D',
+  900: '#13343B',
+  950: '#0A1E22',
+};
+/** A family's light and dark shades: blue is Voga's petrol. */
+const accent = family => (family === 'blue' ? PETROL : defaultColors[family]);
+
 /** Neon accents: the families the UI uses for links and focus become purple and pink. */
 const NEON_FAMILY = { blue: 'fuchsia', indigo: 'violet', sky: 'purple', cyan: 'pink' };
 
@@ -100,8 +121,8 @@ function buildVariables() {
   }
   for (const family of ACCENT_FAMILIES) {
     for (const shade of SHADES) {
-      light[varName(family, shade)] = hexToChannels(defaultColors[family][shade]);
-      dark[varName(family, shade)] = hexToChannels(defaultColors[family][ACCENT_DARK_SHADE[shade]]);
+      light[varName(family, shade)] = hexToChannels(accent(family)[shade]);
+      dark[varName(family, shade)] = hexToChannels(accent(family)[ACCENT_DARK_SHADE[shade]]);
       neon[varName(family, shade)] = hexToChannels(defaultColors[NEON_FAMILY[family] ?? family][ACCENT_DARK_SHADE[shade]]);
     }
   }

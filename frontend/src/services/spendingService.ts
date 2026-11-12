@@ -175,7 +175,12 @@ export const money = (value: number | null | undefined) => (value == null ? '–
 /** R$ 1,2 mi */
 export const moneyShort = (value: number | null | undefined) => (value == null ? '–' : `R$ ${BRL_SHORT.format(value)}`);
 /** 0.42 → 42% */
-export const percent = (part: number | null | undefined, whole: number | null | undefined) =>
-  part == null || !whole ? '–' : `${Math.round((part / whole) * 100)}%`;
+/** A share as a percent, Brazilian style: whole above 10%, one decimal below (a 0,2% discount is not 0%). */
+export const percent = (part: number | null | undefined, whole: number | null | undefined) => {
+  if (part == null || !whole) return '–';
+  const value = (part / whole) * 100;
+  const digits = value !== 0 && Math.abs(value) < 10 ? 1 : 0;
+  return `${value.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: digits })}%`;
+};
 /** Days from one ISO date to another. */
 export const daysBetween = (from: string, to: string) => Math.round((Date.parse(to.slice(0, 10)) - Date.parse(from.slice(0, 10))) / 86_400_000);

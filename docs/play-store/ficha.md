@@ -60,6 +60,7 @@ Tudo o que se cola no Play Console, num lugar só. Ao mudar o app, revise a seç
 
 - **Política de privacidade:** https://feliperohde.github.io/voga/privacidade.html
 - **Anúncios:** não, o app não contém anúncios.
+- **ID de publicidade:** não. Nenhum SDK de anúncios ou de análise; o manifesto do AAB não tem `com.google.android.gms.permission.AD_ID` (confira antes de mudar a resposta se entrar uma biblioteca nova).
 - **Acesso ao app:** todas as funcionalidades estão disponíveis sem acesso especial (sem login).
 - **Classificação do conteúdo** (questionário IARC), categoria **Utilitário, produtividade, comunicação ou outro**:
   - violência, sexo, linguagem imprópria, drogas: não;

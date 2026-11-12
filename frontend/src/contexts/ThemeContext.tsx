@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { android } from '@/lib/android';
 
 /** neon: high-contrast dark theme (deep magenta, neon green borders, purple and pink). */
 export type Theme = 'light' | 'dark' | 'neon';
@@ -31,6 +32,8 @@ function applyTheme(theme: Theme) {
   const root = document.documentElement;
   root.classList.toggle('dark', theme !== 'light');
   root.classList.toggle('theme-neon', theme === 'neon');
+  // Android: the status and navigation bars' icons follow the app's theme too
+  android()?.setDarkBars(theme !== 'light');
   // The window's native material (macOS vibrancy) follows the app, not the system
   import('@tauri-apps/api/window')
     .then(({ getCurrentWindow }) => getCurrentWindow().setTheme(appearanceOf(theme)))

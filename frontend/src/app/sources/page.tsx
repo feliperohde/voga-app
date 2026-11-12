@@ -316,12 +316,15 @@ export default function SourcesPage() {
       <PageHeader title={t('nav.sources')} />
       <div className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-8">
         <SourceSuggestions sources={suggested} onChanged={changed} />
+        {/* A city's kind is what it is (made by following its money): no kind to switch */}
+        {current.kind !== 'spending' && (
         <section className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-gray-200 bg-white px-5 py-4 shadow-sm">
-          <div className="min-w-0 flex-1">
+          {/* The text keeps a readable width; on a phone the select goes under it */}
+          <div className="min-w-0 flex-1 basis-60">
             <h2 className="font-semibold text-gray-900">{t('investigation.kind')}</h2>
             <p className="text-sm text-gray-600">{t(interest ? 'investigation.kind.interestHelp' : 'investigation.kind.politicsHelp')}</p>
           </div>
-          <div className="w-44">
+          <div className="w-full sm:w-44">
             <SelectField
               value={current.kind}
               onValueChange={value => changeKind(value as InvestigationKind)}
@@ -333,6 +336,7 @@ export default function SourcesPage() {
             />
           </div>
         </section>
+        )}
         <Section title={t(interest ? 'targets.title.interest' : 'targets.title')} help={t(interest ? 'targets.help.interest' : 'targets.help')}>
           <div className="divide-y divide-gray-100">
             {targets.length === 0 && <p className="px-5 py-4 text-sm text-gray-500">{t(interest ? 'targets.empty.interest' : 'targets.empty')}</p>}

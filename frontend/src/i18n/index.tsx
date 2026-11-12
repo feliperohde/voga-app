@@ -9,6 +9,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { en, MessageKey } from './messages/en';
 import { ptBR } from './messages/pt-BR';
+import { IS_ANDROID } from '@/lib/utils';
 
 export type Locale = 'en' | 'pt-BR';
 export type LanguagePreference = 'system' | Locale;
@@ -32,13 +33,17 @@ function systemLocale(): Locale {
 }
 
 export function resolveLocale(preference: LanguagePreference): Locale {
+  // The Android app is for Brazil: Portuguese unless the person picks English
+  if (preference === 'system' && IS_ANDROID) return 'pt-BR';
   return preference === 'system' ? systemLocale() : preference;
 }
 
 export function translate(locale: Locale, key: MessageKey, vars?: TranslateVars): string {
-  // "<key>.one", when it exists, is the singular of a message with {count}
-  const one = vars?.count === 1 ? (`${key}.one` as MessageKey) : null;
-  const template = (one && (MESSAGES[locale][one] ?? en[one])) || MESSAGES[locale][key] || en[key] || key;
+  // "<key>.one", when it exists, is the singular of a message with {count};
+  // "<key>.android" is the phone's wording (no sidebar, no "this computer")
+  const variants = [...(IS_ANDROID ? [`${key}.android`] : []), ...(vars?.count === 1 ? [`${key}.one`] : []), key] as MessageKey[];
+  const found = variants.find(k => MESSAGES[locale][k] ?? en[k]);
+  const template = (found && (MESSAGES[locale][found] ?? en[found])) || key;
   if (!vars) return template;
   return template.replace(/\{(\w+)\}/g, (match, name) => (name in vars ? String(vars[name]) : match));
 }
@@ -67,7 +72,8 @@ function readPreference(): LanguagePreference {
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [preference, setPreferenceState] = useState<LanguagePreference>('system');
-  const [locale, setLocale] = useState<Locale>('en');
+  // Android starts in Portuguese, its default, so the first paint is not English
+  const [locale, setLocale] = useState<Locale>(IS_ANDROID ? 'pt-BR' : 'en');
   const [ready, setReady] = useState(false);
 
   useEffect(() => {

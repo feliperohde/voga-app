@@ -32,7 +32,7 @@ export function NewsCard({ item, big, onOpen, actions }: { item: FeedItem; big?:
           ) : (
             <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-gray-400">
               <Icon className={big ? 'h-10 w-10' : 'h-7 w-7'} />
-              {item.site && <span className="max-w-[80%] truncate text-xs font-medium uppercase tracking-wide">{item.site}</span>}
+              {item.site && <span className="max-w-[80%] truncate text-xs font-medium text-gray-600">{item.site}</span>}
             </div>
           )}
         </div>

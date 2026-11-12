@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ThinkingOrb } from '@/components/ThinkingOrb';
 import { useI18n } from '@/i18n';
+import { android } from '@/lib/android';
 import { type Place, spendingService } from '@/services/spendingService';
 
 const SEARCH_DELAY_MS = 300;
@@ -47,6 +48,8 @@ export function FollowCity({ onFollowed }: { onFollowed: (investigationId: strin
     setFollowing(true);
     try {
       onFollowed(await spendingService.follow(chosen));
+      // Android asks for notifications now, when they mean something: this city's alerts
+      android()?.askNotifications();
     } catch (error) {
       toast.error(t('wizard.city.failed'), { description: String(error) });
     } finally {

@@ -107,5 +107,17 @@ module.exports = {
     require("@tailwindcss/typography"),
     require("@tailwindcss/container-queries"),
     paletteVariablesPlugin,
+    /* android: the Android app (html.android, set by the layout from NEXT_PUBLIC_PLATFORM):
+       components take Material's shapes there, the desktop and the browser keep theirs */
+    function ({ addVariant }) {
+      addVariant('android', 'html.android &');
+      /* touch: a finger (the phone): controls grow to a 44 px target, the desktop stays dense.
+         A variant, not a screen: a raw screen would turn off Tailwind's max-* variants */
+      addVariant('touch', '@media (pointer: coarse)');
+    },
   ],
+  /* A tap leaves no hover behind on a touch screen (hover: only where a pointer can hover) */
+  future: {
+    hoverOnlyWhenSupported: true,
+  },
 }

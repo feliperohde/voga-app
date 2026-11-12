@@ -131,7 +131,7 @@ function GroupFilter({
     <Popover>
       <PopoverTrigger asChild>
         <button
-          className={`flex items-center gap-1.5 rounded-full border border-gray-200 px-2.5 py-1 text-xs ${hidden ? 'text-gray-400' : 'text-gray-700 hover:bg-gray-50'}`}
+          className={`touch-target flex items-center gap-1.5 rounded-full border border-gray-200 px-2.5 py-1 text-xs android:h-8 android:px-3 android:text-sm ${hidden ? 'text-gray-400' : 'text-gray-700 hover:bg-gray-50'}`}
         >
           <span className="h-2.5 w-2.5 rounded-full" style={{ background: hidden ? 'transparent' : group.color, border: `1.5px solid ${group.color}` }} />
           {t(group.label)} <span className="text-gray-400">{count ? `${count}/${items.length}` : items.length}</span>

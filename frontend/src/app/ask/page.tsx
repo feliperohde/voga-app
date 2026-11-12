@@ -94,7 +94,8 @@ function AskView() {
   if (!ids) return <PageHeader title={t('nav.ask')} />;
 
   return (
-    <div className="flex h-screen flex-col">
+    // The page's height, not the window's: on a phone the top bar (and Android's bars) take part of it
+    <div className="flex h-full flex-col">
       <PageHeader
         title={t('nav.ask')}
         actions={
