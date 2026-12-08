@@ -14,13 +14,12 @@ Tudo o que se cola no Play Console, num lugar só. Ao mudar o app, revise a seç
 
 **Descrição completa** (até 4.000 caracteres)
 
-    O Voga ajuda você a acompanhar, na palma da mão, o que acontece com o dinheiro público da sua cidade.
+    O Voga ajuda você a acompanhar, na palma da mão, o que acontece com o dinheiro público da sua cidade. O Voga é independente: não é um aplicativo do governo e não representa nenhum órgão público (veja as fontes no fim desta descrição).
 
     Escolha uma cidade e o Voga reúne, direto dos registros oficiais:
-    • as licitações da prefeitura, com o valor estimado e o valor homologado;
-    • os contratos, com o valor e o prazo de quando foram assinados e de agora, incluindo os aditivos;
-    • o orçamento por área (saúde, educação, urbanismo…): quanto estava previsto e quanto já foi gasto;
-    • as empresas contratadas, com o cadastro na Receita e as listas de sanções.
+    • as licitações e os contratos da prefeitura, com o valor estimado e o homologado, o valor e o prazo de quando foram assinados e de agora, incluindo os aditivos (fonte: PNCP);
+    • o orçamento por área (saúde, educação, urbanismo…): quanto estava previsto e quanto já foi gasto (fonte: SICONFI, Tesouro Nacional);
+    • as empresas contratadas, com o cadastro na Receita Federal e as listas de sanções da CGU e do Estado de São Paulo.
 
     SINAIS PARA CONFERIR
     O Voga faz as contas e mostra o que vale olhar de perto: contrato que cresceu mais de 25% com aditivos, prazo esticado, licitação homologada quase sem desconto, empresa aberta pouco antes de assinar ou em lista de sanções, um fornecedor com a maior parte dos contratos de um órgão, área do orçamento gastando muito abaixo do ritmo do ano. Cada sinal mostra a conta e os registros que levaram a ele. Sinais não são acusações: diferenças têm muitas razões legais, e o Voga mostra os registros para você conferir.
@@ -32,15 +31,28 @@ Tudo o que se cola no Play Console, num lugar só. Ao mudar o app, revise a seç
     O Voga não pede conta, não coleta dados seus e não tem publicidade. Tudo fica guardado no seu celular. A inteligência artificial é opcional: se quiser fazer perguntas sobre o que foi coletado, conecte um serviço que você já usa.
 
     SOFTWARE LIVRE
-    O código é aberto (GPL-3.0) em github.com/feliperohde/voga-app, para qualquer pessoa conferir como ele funciona.
+    O código é aberto (GPL-3.0) em https://github.com/feliperohde/voga-app, para qualquer pessoa conferir como ele funciona.
 
-    O VOGA NÃO É UM APLICATIVO DO GOVERNO
-    O Voga não tem ligação com nenhum órgão público. Ele lê dados que os próprios órgãos publicam:
-    • Portal Nacional de Contratações Públicas (PNCP): pncp.gov.br
-    • Tesouro Nacional (SICONFI): siconfi.tesouro.gov.br
-    • Controladoria-Geral da União (CEIS, CNEP, CEPIM): portaldatransparencia.gov.br
-    • Câmara dos Deputados, Senado Federal, Tribunal Superior Eleitoral e Portal da Transparência
-    • Cadastro público de empresas (Receita Federal) via minhareceita.org
+    AVISO: O VOGA NÃO É UM APLICATIVO DO GOVERNO
+    O Voga não tem ligação com nenhum órgão público, não fala em nome de nenhum e não foi autorizado por nenhum. Ele só lê os dados abertos que os próprios órgãos publicam, e cada registro no app leva ao endereço de onde veio. A mesma lista está no app, em Configurações › Sobre.
+
+    FONTES DOS DADOS
+    Dinheiro público das cidades:
+    • Licitações, contratos e aditivos: Portal Nacional de Contratações Públicas (PNCP) – https://pncp.gov.br
+    • Orçamento por área: Tesouro Nacional, SICONFI – https://siconfi.tesouro.gov.br
+    • Lista de municípios: IBGE – https://servicodados.ibge.gov.br
+    • Empresas sancionadas (CEIS, CNEP, CEPIM) e emendas parlamentares federais: Controladoria-Geral da União, Portal da Transparência – https://portaldatransparencia.gov.br/download-de-dados
+    • Emendas Pix: Transferegov – https://www.gov.br/transferegov
+    • Sanções do Estado de São Paulo: Portal da Transparência do Estado de São Paulo – https://www.transparencia.sp.gov.br
+    • Cadastro e sócios das empresas: dados abertos do CNPJ, da Receita Federal – https://dados.gov.br/dados/conjuntos-dados/cadastro-nacional-da-pessoa-juridica---cnpj – consultados pelo serviço aberto Minha Receita (https://minhareceita.org), que não é um órgão público
+
+    Ao acompanhar um político:
+    • Câmara dos Deputados – https://dadosabertos.camara.leg.br
+    • Senado Federal – https://www12.senado.leg.br/dados-abertos
+    • Tribunal Superior Eleitoral (candidaturas, bens e planos de governo) – https://dadosabertos.tse.jus.br
+    • Assembleia Legislativa de São Paulo – https://www.al.sp.gov.br
+    • Emendas de deputados estaduais: São Paulo (https://www.transparencia.sp.gov.br), Minas Gerais (https://dados.mg.gov.br), Espírito Santo (https://dados.es.gov.br) e Bahia (https://dados.ba.gov.br)
+    • Diários oficiais dos municípios, reunidos pelo projeto Querido Diário, da Open Knowledge Brasil, que não é um órgão público – https://queridodiario.ok.org.br
 
 **Categoria:** Ferramentas
 (Evite "Notícias e revistas": essa categoria cai na política de apps de notícias, que pede dados de editora.)

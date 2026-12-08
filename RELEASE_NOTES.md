@@ -2,6 +2,11 @@
 
 As versões mais recentes ficam no topo. Cada entrada descreve, para quem usa o Voga, o que mudou naquela versão.
 
+## [0.5.2] - 2026-11-16
+
+### Mudanças
+- **De onde vêm os dados.** Em **Configurações › Sobre**, uma lista mostra todas as fontes públicas que o Voga consulta, cada uma com o endereço oficial (toque para abrir), e deixa claro que o Voga não é um aplicativo do governo nem tem ligação com órgãos públicos. A página de uma cidade lembra, no pé, que os dados vêm do PNCP e do SICONFI.
+
 ## [0.5.1] - 2026-11-11
 
 ### Mudanças

@@ -276,6 +276,7 @@ export default function SpendingPage() {
             )}
           </TabsContent>
         </Tabs>
+        <p className="text-xs text-gray-500">{t('city.sources')}</p>
       </div>
     </div>
   );
