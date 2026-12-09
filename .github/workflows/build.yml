@@ -66,7 +66,11 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
-      - uses: dtolnay/rust-toolchain@stable
+      # Pinned: from Rust 1.100 the build scripts' folders sit one level deeper, and ort-sys 2.0.0-rc.10
+      # then copies the ONNX Runtime DLLs into target/release/build and fails on Windows. Unpin with a newer ort
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.1
       - uses: Swatinem/rust-cache@v2
 
       - run: pnpm install --frozen-lockfile
